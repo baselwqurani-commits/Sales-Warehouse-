@@ -8,6 +8,21 @@
 <section id="products" class="page hidden"><div class="panel"><h3>إضافة مادة</h3><form id="productForm" class="formgrid"><input name="code" placeholder="رمز المادة" required><input name="name" placeholder="اسم المادة" required><input name="qty" type="number" min="0" placeholder="الكمية الافتتاحية" required><input name="price" type="number" min="0" step=".01" placeholder="سعر البيع" required><button>حفظ المادة</button></form></div><div class="panel"><h3>المواد المتوفرة</h3><div id="productsTable"></div></div></section>
 <section id="customers" class="page hidden"><div class="panel"><h3>إضافة زبون</h3><form id="customerForm" class="formgrid"><input name="name" placeholder="اسم الزبون" required><input name="phone" placeholder="رقم الهاتف"><input name="address" placeholder="العنوان"><input name="opening_balance" type="number" min="0" step=".01" placeholder="رصيد افتتاحي"><label><input name="credit_allowed" type="checkbox"> مسموح بالشراء الآجل</label><button>حفظ الزبون</button></form></div><div class="panel"><h3>الزبائن وكشوف الحساب</h3><div id="customersTable"></div></div></section>
 <section id="invoices" class="page hidden"><div class="panel"><h3>فاتورة مبيعات جديدة</h3><form id="invoiceForm"><div class="formgrid"><select name="kind"><option value="cash">نقدية</option><option value="credit">آجلة</option></select><select name="customer_id" id="invoiceCustomer"><option value="">اختر الزبون (للآجل)</option></select></div><div class="formgrid itemrow"><select id="itemProduct"></select><input id="itemQty" type="number" min="1" value="1" placeholder="الكمية"><input id="itemPrice" type="number" min="0" step=".01" placeholder="سعر الوحدة"><button type="button" id="addItem">إضافة للسلة</button></div><div id="cart"></div><p class="total">الإجمالي: <b id="cartTotal">0.00</b></p><button>اعتماد الفاتورة وخصم المخزون</button></form></div><div class="panel"><h3>الفواتير السابقة</h3><div id="invoicesTable"></div></div></section>
+<section id="taxInvoices" class="page hidden">
+  <div class="panel">
+    <h3>رفع فاتورة ضريبية</h3>
+    <p>ارفع ملف PDF لمراجعته قبل اعتماد الفاتورة.</p>
+    <form id="taxUploadForm" class="formgrid">
+      <input id="taxPdfFile" type="file" accept="application/pdf" required>
+      <button type="submit">رفع PDF</button>
+    </form>
+    <div id="taxUploadResult"></div>
+  </div>
+  <div class="panel">
+    <h3>الفواتير الضريبية المرفوعة</h3>
+    <div id="taxInvoicesTable"></div>
+  </div>
+</section>
 <section id="returns" class="page hidden"><div class="panel"><h3>تسجيل مرتجع</h3><p class="muted">أدخل رقم الفاتورة الداخلي (ID)، ثم اختر بنود الفاتورة والكميات المرتجعة.</p><div class="formgrid"><input id="returnInvoiceId" type="number" min="1" placeholder="رقم الفاتورة الداخلي"><button id="loadReturn">تحميل الفاتورة</button></div><div id="returnLines"></div></div></section>
 <section id="reports" class="page hidden"><div class="panel"><h3>تقارير المبيعات والديون والمخزون</h3><div class="formgrid"><label>من <input id="fromDate" type="date"></label><label>إلى <input id="toDate" type="date"></label><button id="runReport">عرض التقرير</button></div><div id="reportOutput"></div></div><div class="panel"><h3>حركة المخزون</h3><div id="stockTable"></div></div></section>
 </main><div id="toast"></div><script src="/assets/app.js"></script></body></html>
