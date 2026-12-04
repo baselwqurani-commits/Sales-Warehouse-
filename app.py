@@ -391,7 +391,8 @@ def upload_tax_invoice():
     return jsonify({
         "id": cur.lastrowid,
         "file_name": f.filename,
-        "extracted_text": extracted,
+"extracted_text": extracted,
+"suggested_items": extract_tax_items(extracted),
         "status": "pending"
     }), 201
 @app.get("/api/tax-invoices")
