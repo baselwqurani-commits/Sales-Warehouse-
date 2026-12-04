@@ -79,6 +79,17 @@ def init_db():
       created_at TEXT NOT NULL
     );
     """)
+        invoice_cols = {
+        row[1] for row in con.execute("PRAGMA table_info(invoices)")
+    }
+    if "source_type" not in invoice_cols:
+        con.execute(
+            "ALTER TABLE invoices ADD COLUMN source_type TEXT NOT NULL DEFAULT 'regular'"
+        )
+    if "external_number" not in invoice_cols:
+        con.execute(
+            "ALTER TABLE invoices ADD COLUMN external_number TEXT DEFAULT ''"
+        )
     con.commit(); con.close()
 
 def err(msg, code=400): return jsonify({"error": msg}), code
