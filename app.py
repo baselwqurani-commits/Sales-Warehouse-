@@ -291,7 +291,8 @@ def reports():
     sales=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
     cash=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE kind='cash' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
     credit=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE kind='credit' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
-    inv=[dict(x) for x in c.execute("SELECT i.*,c.name customer_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id WHERE date(i.created_at) BETWEEN ? AND ? ORDER BY i.id DESC",(start,end))]
+    regular_sales=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE source_type='regular' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
+    tax_sales=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE source_type='tax' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]    inv=[dict(x) for x in c.execute("SELECT i.*,c.name customer_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id WHERE date(i.created_at) BETWEEN ? AND ? ORDER BY i.id DESC",(start,end))]
     customers=[]
     for cu in c.execute("SELECT * FROM customers ORDER BY name"):
         invo=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE customer_id=? AND kind='credit' AND status='posted'",(cu["id"],)).fetchone()[0]
