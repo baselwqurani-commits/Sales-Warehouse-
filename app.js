@@ -36,10 +36,13 @@ $('#taxUploadForm').onsubmit = async e => {
 
     $('#taxUploadResult').innerHTML =
       '<p>تم رفع الملف بنجاح.</p>' +
+      `<p>عدد المواد المستخرجة: ${(data.suggested_items || []).length}</p>` +
       '<p>النص المستخرج من الفاتورة:</p>' +
       '<pre style="white-space:pre-wrap">' +
       esc(data.extracted_text) +
       '</pre>';
+
+    await loadTaxInvoices();
 
     toast('تم رفع الفاتورة');
     e.target.reset();
