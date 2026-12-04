@@ -233,7 +233,7 @@ $('#runReport').onclick=async()=>{
       table(d.products,[[r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.qty,'الكمية'],[r=>fmt(r.price),'السعر']]);
 
     let s=await api('/api/stock');
-    $('#stockTable').innerHTML=table(s,[[r=>esc(r.product_name),'المادة'],[r=>r.qty_change,'التغير'],[r=>esc(r.reason),'السبب'],[r=>esc(r.ref),'المرجع'],[r=>esc(r.created_at),'التاريخ']]);
+    $('#stockTable').innerHTML=table(s,[[r=>esc(r.product_name),'المادة'],[r=>r.qty_change,'التغير'],[r=>esc(r.reason),'السبب'],[r=>esc(r.ref),'المرجع'],[r=>formatDate(r.created_at),'التاريخ']]);
   } catch(e) {
     toast(e.message);
   }
