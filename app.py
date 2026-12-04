@@ -1,0 +1,293 @@
+import os, io, sqlite3, shutil
+from datetime import datetime, date
+from flask import Flask, g, request, jsonify, render_template, send_file
+from openpyxl import Workbook
+
+APP_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.environ.get("DB_PATH", os.path.join(APP_DIR, "data", "sales.db"))
+os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+app = Flask(__name__, template_folder=".", static_folder=".", static_url_path="/assets")
+app.config["JSON_AS_ASCII"] = False
+
+def db():
+    if "db" not in g:
+        g.db = sqlite3.connect(DB_PATH)
+        g.db.row_factory = sqlite3.Row
+        g.db.execute("PRAGMA foreign_keys=ON")
+    return g.db
+
+@app.teardown_appcontext
+def close_db(exc):
+    conn = g.pop("db", None)
+    if conn is not None: conn.close()
+
+def init_db():
+    con = sqlite3.connect(DB_PATH)
+    con.execute("PRAGMA foreign_keys=ON")
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS products(
+      id INTEGER PRIMARY KEY, code TEXT UNIQUE NOT NULL, name TEXT NOT NULL,
+      qty INTEGER NOT NULL DEFAULT 0 CHECK(qty>=0), price REAL NOT NULL DEFAULT 0 CHECK(price>=0),
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS customers(
+      id INTEGER PRIMARY KEY, name TEXT NOT NULL, phone TEXT DEFAULT '',
+      address TEXT DEFAULT '', credit_allowed INTEGER NOT NULL DEFAULT 0,
+      opening_balance REAL NOT NULL DEFAULT 0, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP);
+    CREATE TABLE IF NOT EXISTS invoices(
+      id INTEGER PRIMARY KEY, number TEXT UNIQUE NOT NULL, customer_id INTEGER,
+      kind TEXT NOT NULL CHECK(kind IN ('cash','credit')), total REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'posted', created_at TEXT NOT NULL,
+      FOREIGN KEY(customer_id) REFERENCES customers(id));
+    CREATE TABLE IF NOT EXISTS invoice_items(
+      id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL, product_id INTEGER NOT NULL,
+      product_name TEXT NOT NULL, qty INTEGER NOT NULL CHECK(qty>0),
+      unit_price REAL NOT NULL CHECK(unit_price>=0), line_total REAL NOT NULL,
+      FOREIGN KEY(invoice_id) REFERENCES invoices(id),
+      FOREIGN KEY(product_id) REFERENCES products(id));
+    CREATE TABLE IF NOT EXISTS payments(
+      id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, amount REAL NOT NULL CHECK(amount>0),
+      note TEXT DEFAULT '', created_at TEXT NOT NULL,
+      FOREIGN KEY(customer_id) REFERENCES customers(id));
+    CREATE TABLE IF NOT EXISTS returns(
+      id INTEGER PRIMARY KEY, invoice_id INTEGER NOT NULL, total REAL NOT NULL,
+      created_at TEXT NOT NULL, FOREIGN KEY(invoice_id) REFERENCES invoices(id));
+    CREATE TABLE IF NOT EXISTS return_items(
+      id INTEGER PRIMARY KEY, return_id INTEGER NOT NULL, invoice_item_id INTEGER NOT NULL,
+      product_id INTEGER NOT NULL, qty INTEGER NOT NULL CHECK(qty>0),
+      unit_price REAL NOT NULL, line_total REAL NOT NULL,
+      FOREIGN KEY(return_id) REFERENCES returns(id),
+      FOREIGN KEY(invoice_item_id) REFERENCES invoice_items(id),
+      FOREIGN KEY(product_id) REFERENCES products(id));
+    CREATE TABLE IF NOT EXISTS stock_moves(
+      id INTEGER PRIMARY KEY, product_id INTEGER NOT NULL, qty_change INTEGER NOT NULL,
+      reason TEXT NOT NULL, ref TEXT DEFAULT '', created_at TEXT NOT NULL,
+      FOREIGN KEY(product_id) REFERENCES products(id));
+    CREATE INDEX IF NOT EXISTS idx_invoice_date ON invoices(created_at);
+    CREATE INDEX IF NOT EXISTS idx_pay_customer ON payments(customer_id);
+    """)
+    con.commit(); con.close()
+
+def err(msg, code=400): return jsonify({"error": msg}), code
+def now(): return datetime.now().astimezone().isoformat(timespec="seconds")
+def money(x): return round(float(x), 2)
+
+@app.get("/")
+def home():
+    return send_file(os.path.join(APP_DIR, "index.html"))
+
+@app.get("/style.css")
+def style_file():
+    return send_file(os.path.join(APP_DIR, "style.css"), mimetype="text/css")
+
+@app.get("/app.js")
+def script_file():
+    return send_file(os.path.join(APP_DIR, "app.js"), mimetype="application/javascript")
+
+@app.get("/api/dashboard")
+def dashboard():
+    c=db()
+    today=date.today().isoformat()
+    sales=c.execute("SELECT COALESCE(SUM(total),0) n FROM invoices WHERE date(created_at)=? AND status='posted'",(today,)).fetchone()["n"]
+    inv=c.execute("SELECT COUNT(*) n FROM invoices WHERE date(created_at)=? AND status='posted'",(today,)).fetchone()["n"]
+    stock=c.execute("SELECT COALESCE(SUM(qty),0) n FROM products").fetchone()["n"]
+    debts=c.execute("""SELECT COALESCE(SUM(
+      cu.opening_balance
+      + (SELECT COALESCE(SUM(i.total),0) FROM invoices i WHERE i.customer_id=cu.id AND i.kind='credit' AND i.status='posted')
+      - (SELECT COALESCE(SUM(p.amount),0) FROM payments p WHERE p.customer_id=cu.id)
+      - (SELECT COALESCE(SUM(r.total),0) FROM returns r JOIN invoices ri ON ri.id=r.invoice_id WHERE ri.customer_id=cu.id AND ri.kind='credit')
+    ),0) AS bal FROM customers cu""").fetchone()["bal"]
+    return jsonify({"today_sales":money(sales),"today_invoices":inv,"stock_units":stock,"customer_debts":money(debts or 0)})
+
+@app.route("/api/products", methods=["GET","POST"])
+def products():
+    c=db()
+    if request.method=="GET":
+        return jsonify([dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")])
+    d=request.json or {}
+    try:
+        code=str(d["code"]).strip(); name=str(d["name"]).strip()
+        qty=int(d.get("qty",0)); price=money(d.get("price",0))
+        if not code or not name or qty<0 or price<0: return err("تحقق من بيانات المادة")
+        c.execute("INSERT INTO products(code,name,qty,price) VALUES(?,?,?,?)",(code,name,qty,price))
+        pid=c.execute("SELECT last_insert_rowid()").fetchone()[0]
+        if qty: c.execute("INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at) VALUES(?,?,?,?,?)",(pid,qty,"رصيد افتتاحي","",now()))
+        c.commit(); return jsonify({"id":pid}),201
+    except sqlite3.IntegrityError: c.rollback(); return err("رمز المادة مستخدم مسبقاً")
+    except (KeyError,ValueError,TypeError): c.rollback(); return err("بيانات غير صحيحة")
+
+@app.route("/api/products/<int:pid>", methods=["PUT","DELETE"])
+def product_detail(pid):
+    c=db()
+    if request.method=="DELETE":
+        used=c.execute("SELECT 1 FROM invoice_items WHERE product_id=? LIMIT 1",(pid,)).fetchone()
+        if used: return err("لا يمكن حذف مادة مرتبطة بفواتير؛ عطّلها أو اترك سجلها محفوظاً")
+        c.execute("DELETE FROM products WHERE id=?",(pid,)); c.commit(); return jsonify({"ok":True})
+    d=request.json or {}
+    try:
+        c.execute("UPDATE products SET code=?,name=?,price=? WHERE id=?",(d["code"].strip(),d["name"].strip(),money(d["price"]),pid))
+        if c.total_changes==0: return err("المادة غير موجودة",404)
+        c.commit(); return jsonify({"ok":True})
+    except sqlite3.IntegrityError: c.rollback(); return err("رمز المادة مستخدم")
+    except Exception: c.rollback(); return err("بيانات غير صحيحة")
+
+@app.route("/api/customers", methods=["GET","POST"])
+def customers():
+    c=db()
+    if request.method=="GET": return jsonify([dict(x) for x in c.execute("SELECT * FROM customers ORDER BY name")])
+    d=request.json or {}
+    try:
+        if money(d.get("opening_balance",0))<0: return err("الرصيد الافتتاحي لا يمكن أن يكون سالباً")
+        cur=c.execute("INSERT INTO customers(name,phone,address,credit_allowed,opening_balance) VALUES(?,?,?,?,?)",
+          (d["name"].strip(),d.get("phone",""),d.get("address",""),1 if d.get("credit_allowed") else 0,money(d.get("opening_balance",0))))
+        c.commit(); return jsonify({"id":cur.lastrowid}),201
+    except Exception: c.rollback(); return err("تعذر حفظ الزبون")
+
+@app.route("/api/customers/<int:cid>", methods=["PUT","DELETE"])
+def customer_detail(cid):
+    c=db()
+    if request.method=="DELETE":
+        if c.execute("SELECT 1 FROM invoices WHERE customer_id=?",(cid,)).fetchone(): return err("لا يمكن حذف زبون لديه فواتير")
+        c.execute("DELETE FROM customers WHERE id=?",(cid,)); c.commit(); return jsonify({"ok":True})
+    d=request.json or {}
+    try:
+        c.execute("UPDATE customers SET name=?,phone=?,address=?,credit_allowed=? WHERE id=?",
+          (d["name"].strip(),d.get("phone",""),d.get("address",""),1 if d.get("credit_allowed") else 0,cid))
+        c.commit(); return jsonify({"ok":True})
+    except Exception: c.rollback(); return err("تعذر التعديل")
+
+@app.get("/api/customers/<int:cid>/statement")
+def statement(cid):
+    c=db()
+    customer=c.execute("SELECT * FROM customers WHERE id=?",(cid,)).fetchone()
+    if not customer: return err("الزبون غير موجود",404)
+    rows=[]
+    for x in c.execute("SELECT id,number,total,created_at,kind FROM invoices WHERE customer_id=? AND kind='credit' AND status='posted' ORDER BY created_at",(cid,)):
+        rows.append({"date":x["created_at"],"type":"فاتورة آجلة","ref":x["number"],"debit":x["total"],"credit":0})
+    for x in c.execute("SELECT id,amount,note,created_at FROM payments WHERE customer_id=? ORDER BY created_at",(cid,)):
+        rows.append({"date":x["created_at"],"type":"دفعة","ref":x["note"],"debit":0,"credit":x["amount"]})
+    for x in c.execute("""SELECT r.id,r.total,r.created_at,i.number FROM returns r JOIN invoices i ON i.id=r.invoice_id WHERE i.customer_id=? AND i.kind='credit' ORDER BY r.created_at""",(cid,)):
+        rows.append({"date":x["created_at"],"type":"مرتجع","ref":x["number"],"debit":0,"credit":x["total"]})
+    rows.sort(key=lambda a:a["date"])
+    bal=money(customer["opening_balance"])
+    for r in rows:
+        bal=money(bal+r["debit"]-r["credit"]); r["balance"]=bal
+    return jsonify({"customer":dict(customer),"opening_balance":customer["opening_balance"],"rows":rows,"balance":bal})
+
+@app.post("/api/customers/<int:cid>/payments")
+def add_payment(cid):
+    c=db(); d=request.json or {}; amount=money(d.get("amount",0))
+    if amount<=0: return err("أدخل مبلغاً صحيحاً")
+    if not c.execute("SELECT 1 FROM customers WHERE id=?",(cid,)).fetchone(): return err("الزبون غير موجود",404)
+    c.execute("INSERT INTO payments(customer_id,amount,note,created_at) VALUES(?,?,?,?)",(cid,amount,d.get("note",""),now()))
+    c.commit(); return jsonify({"ok":True}),201
+
+@app.route("/api/invoices", methods=["GET","POST"])
+def invoices():
+    c=db()
+    if request.method=="GET":
+        rows=c.execute("""SELECT i.*,c.name customer_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id ORDER BY i.id DESC""")
+        return jsonify([dict(x) for x in rows])
+    d=request.json or {}; items=d.get("items",[])
+    if not items: return err("الفاتورة لا تحتوي مواد")
+    kind=d.get("kind")
+    if kind not in ("cash","credit"): return err("نوع الفاتورة غير صحيح")
+    cid=d.get("customer_id")
+    if kind=="credit":
+        if not cid: return err("الفاتورة الآجلة تتطلب اختيار زبون")
+        cust=c.execute("SELECT * FROM customers WHERE id=?",(cid,)).fetchone()
+        if not cust or not cust["credit_allowed"]: return err("هذا الزبون غير مسموح له بالشراء الآجل")
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        prepared=[]; total=0
+        for it in items:
+            pid=int(it["product_id"]); qty=int(it["qty"]); price=money(it["unit_price"])
+            if qty<=0 or price<0: raise ValueError("كمية أو سعر غير صحيح")
+            p=c.execute("SELECT * FROM products WHERE id=?",(pid,)).fetchone()
+            if not p: raise ValueError("مادة غير موجودة")
+            if p["qty"]<qty: raise ValueError("الكمية المطلوبة من %s أكبر من المتوفر (%s)"%(p["name"],p["qty"]))
+            line=money(qty*price); total=money(total+line); prepared.append((p,qty,price,line))
+        num="INV-"+datetime.now().strftime("%Y%m%d")+"-"+str(c.execute("SELECT COUNT(*) FROM invoices WHERE date(created_at)=date('now','localtime')").fetchone()[0]+1).zfill(4)
+        cur=c.execute("INSERT INTO invoices(number,customer_id,kind,total,created_at) VALUES(?,?,?,?,?)",(num,cid if cid else None,kind,total,now()))
+        iid=cur.lastrowid
+        for p,qty,price,line in prepared:
+            c.execute("INSERT INTO invoice_items(invoice_id,product_id,product_name,qty,unit_price,line_total) VALUES(?,?,?,?,?,?)",(iid,p["id"],p["name"],qty,price,line))
+            c.execute("UPDATE products SET qty=qty-? WHERE id=?",(qty,p["id"]))
+            c.execute("INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at) VALUES(?,?,?,?,?)",(p["id"],-qty,"بيع",num,now()))
+        c.commit(); return jsonify({"id":iid,"number":num,"total":total}),201
+    except Exception as e:
+        c.rollback(); return err(str(e))
+
+@app.get("/api/invoices/<int:iid>")
+def invoice_detail(iid):
+    c=db(); inv=c.execute("SELECT i.*,c.name customer_name,c.phone customer_phone FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id WHERE i.id=?",(iid,)).fetchone()
+    if not inv: return err("الفاتورة غير موجودة",404)
+    return jsonify({"invoice":dict(inv),"items":[dict(x) for x in c.execute("SELECT * FROM invoice_items WHERE invoice_id=?",(iid,))]})
+
+@app.post("/api/invoices/<int:iid>/returns")
+def create_return(iid):
+    c=db(); d=request.json or {}; items=d.get("items",[])
+    if not items: return err("حدد المواد المرتجعة")
+    try:
+        c.execute("BEGIN IMMEDIATE")
+        inv=c.execute("SELECT * FROM invoices WHERE id=? AND status='posted'",(iid,)).fetchone()
+        if not inv: raise ValueError("الفاتورة غير موجودة")
+        prepared=[]; total=0
+        for it in items:
+            itemid=int(it["invoice_item_id"]); qty=int(it["qty"])
+            orig=c.execute("SELECT * FROM invoice_items WHERE id=? AND invoice_id=?",(itemid,iid)).fetchone()
+            if not orig or qty<=0: raise ValueError("بند مرتجع غير صحيح")
+            prev=c.execute("SELECT COALESCE(SUM(qty),0) FROM return_items WHERE invoice_item_id=?",(itemid,)).fetchone()[0]
+            if qty>orig["qty"]-prev: raise ValueError("الكمية المرتجعة أكبر من الكمية المتبقية للإرجاع")
+            line=money(qty*orig["unit_price"]); total=money(total+line); prepared.append((orig,qty,line))
+        cur=c.execute("INSERT INTO returns(invoice_id,total,created_at) VALUES(?,?,?)",(iid,total,now()))
+        rid=cur.lastrowid
+        for orig,qty,line in prepared:
+            c.execute("INSERT INTO return_items(return_id,invoice_item_id,product_id,qty,unit_price,line_total) VALUES(?,?,?,?,?,?)",(rid,orig["id"],orig["product_id"],qty,orig["unit_price"],line))
+            c.execute("UPDATE products SET qty=qty+? WHERE id=?",(qty,orig["product_id"]))
+            c.execute("INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at) VALUES(?,?,?,?,?)",(orig["product_id"],qty,"مرتجع",str(iid),now()))
+        c.commit(); return jsonify({"id":rid,"total":total}),201
+    except Exception as e: c.rollback(); return err(str(e))
+
+@app.get("/api/stock")
+def stock():
+    c=db()
+    return jsonify([dict(x) for x in c.execute("""SELECT m.*,p.name product_name,p.code FROM stock_moves m JOIN products p ON p.id=m.product_id ORDER BY m.id DESC LIMIT 500""")])
+
+@app.get("/api/reports")
+def reports():
+    c=db(); start=request.args.get("from",date.today().isoformat()); end=request.args.get("to",date.today().isoformat())
+    sales=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
+    cash=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE kind='cash' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
+    credit=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE kind='credit' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
+    inv=[dict(x) for x in c.execute("SELECT i.*,c.name customer_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id WHERE date(i.created_at) BETWEEN ? AND ? ORDER BY i.id DESC",(start,end))]
+    customers=[]
+    for cu in c.execute("SELECT * FROM customers ORDER BY name"):
+        invo=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE customer_id=? AND kind='credit' AND status='posted'",(cu["id"],)).fetchone()[0]
+        pay=c.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE customer_id=?",(cu["id"],)).fetchone()[0]
+        ret=c.execute("SELECT COALESCE(SUM(r.total),0) FROM returns r JOIN invoices i ON i.id=r.invoice_id WHERE i.customer_id=? AND i.kind='credit'",(cu["id"],)).fetchone()[0]
+        customers.append({"name":cu["name"],"balance":money(cu["opening_balance"]+invo-pay-ret)})
+    return jsonify({"from":start,"to":end,"sales":money(sales),"cash":money(cash),"credit":money(credit),"invoices":inv,"debts":customers,"products":[dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")]})
+
+@app.get("/api/export.xlsx")
+def export_xlsx():
+    c=db(); wb=Workbook(); ws=wb.active; ws.title="المواد"
+    ws.append(["الرمز","المادة","الكمية","سعر البيع"])
+    for x in c.execute("SELECT code,name,qty,price FROM products"): ws.append(list(x))
+    wc=wb.create_sheet("الزبائن"); wc.append(["الاسم","الهاتف","العنوان","آجل؟","رصيد افتتاحي"])
+    for x in c.execute("SELECT name,phone,address,credit_allowed,opening_balance FROM customers"): wc.append(list(x))
+    wi=wb.create_sheet("الفواتير"); wi.append(["رقم الفاتورة","الزبون","النوع","الإجمالي","التاريخ"])
+    for x in c.execute("SELECT i.number,COALESCE(c.name,''),i.kind,i.total,i.created_at FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id"): wi.append(list(x))
+    out=io.BytesIO(); wb.save(out); out.seek(0)
+    return send_file(out,as_attachment=True,download_name="تصدير_المبيعات.xlsx",mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+@app.get("/api/backup")
+def backup():
+    if not os.path.exists(DB_PATH): return err("قاعدة البيانات غير موجودة",404)
+    return send_file(DB_PATH,as_attachment=True,download_name="sales_backup.sqlite",mimetype="application/octet-stream")
+
+@app.get("/api/health")
+def health(): return jsonify({"ok":True,"database":"sqlite","path":os.path.basename(DB_PATH)})
+
+init_db()
+if __name__=="__main__":
+    app.run(host="0.0.0.0",port=int(os.environ.get("PORT",5000)),debug=False)
