@@ -375,7 +375,7 @@ def tax_invoice_pdf(tid):
         as_attachment=True,
         download_name=row["file_name"]
     )
-    @app.post("/api/tax-invoices/<int:tid>/approve")
+@app.post("/api/tax-invoices/<int:tid>/approve")
 def approve_tax_invoice(tid):
     c = db()
     d = request.get_json(silent=True) or {}
