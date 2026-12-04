@@ -152,7 +152,13 @@ $('#taxApproveForm').onsubmit = async e => {
     qty: Number(row.querySelector('.taxQty').value),
     unit_price: Number(row.querySelector('.taxPrice').value)
   }));
-
+  if (items.some(item =>
+    !item.product_id || !Number.isInteger(item.qty) ||
+    item.qty <= 0 || !Number.isFinite(item.unit_price) ||
+    item.unit_price < 0
+  )) {
+    return toast('راجع المواد والكميات والأسعار قبل الاعتماد');
+  }
   try {
     const result = await api(`/api/tax-invoices/${id}/approve`, {
       method: 'POST',
