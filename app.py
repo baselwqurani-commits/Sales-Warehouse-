@@ -292,7 +292,53 @@ def reports():
         ret=c.execute("SELECT COALESCE(SUM(r.total),0) FROM returns r JOIN invoices i ON i.id=r.invoice_id WHERE i.customer_id=? AND i.kind='credit'",(cu["id"],)).fetchone()[0]
         customers.append({"name":cu["name"],"balance":money(cu["opening_balance"]+invo-pay-ret)})
     return jsonify({"from":start,"to":end,"sales":money(sales),"cash":money(cash),"credit":money(credit),"invoices":inv,"debts":customers,"products":[dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")]})
+@app.post("/api/tax-invoices/upload")
+def upload_tax_invoice():
+    f = request.files.get("file")
+    if not f or not f.filename.lower().endswith(".pdf"):
+        return err("ارفع ملف PDF فقط")
 
+    data = f.read()
+    if not data or len(data) > 15 * 1024 * 1024:
+        return err("الملف فارغ أو أكبر من 15 ميجابايت")
+
+    if not data.startswith(b"%PDF"):
+        return err("الملف ليس PDF صالحاً")
+
+    file_hash = hashlib.sha256(data).hexdigest()
+    c = db()
+
+    if c.execute(
+        "SELECT id FROM tax_invoice_imports WHERE file_hash=?",
+        (file_hash,)
+    ).fetchone():
+        return err("هذه الفاتورة مرفوعة مسبقاً")
+
+    try:
+        reader = PdfReader(io.BytesIO(data))
+        extracted = "\n".join(
+            page.extract_text() or "" for page in reader.pages
+        )
+    except Exception:
+        return err("تعذر قراءة ملف PDF")
+
+    if not extracted.strip():
+        return err("الملف لا يحتوي نصاً قابلاً للاستخراج؛ OCR غير متوفر حالياً")
+
+    cur = c.execute("""
+        INSERT INTO tax_invoice_imports
+        (file_hash,file_name,pdf_data,extracted_text,created_at)
+        VALUES(?,?,?,?,?)
+    """, (file_hash, f.filename, data, extracted, now()))
+
+    c.commit()
+
+    return jsonify({
+        "id": cur.lastrowid,
+        "file_name": f.filename,
+        "extracted_text": extracted,
+        "status": "pending"
+    }), 201
 @app.get("/api/export.xlsx")
 def export_xlsx():
     c=db(); wb=Workbook(); ws=wb.active; ws.title="المواد"
