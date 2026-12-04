@@ -75,12 +75,27 @@ window.reviewTaxInvoice = async id => {
       '<option value="">اختر الزبون للفاتورة الآجلة</option>' +
       customers.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
 
-    $('#taxReviewItems').innerHTML = '';
+        $('#taxReviewItems').innerHTML = '';
+
+    const suggested = row.suggested_items || [];
+
+    suggested.forEach(item => {
+      addTaxReviewItem();
+
+      const reviewRow = $('#taxReviewItems').lastElementChild;
+      reviewRow.insertAdjacentHTML(
+        'afterbegin',
+        `<input class="taxDescription" value="${esc(item.description)}" readonly placeholder="وصف المادة المستخرج">`
+      );
+
+      reviewRow.querySelector('.taxQty').value = item.qty;
+      reviewRow.querySelector('.taxPrice').value = item.unit_price;
+    });
+
     $('#taxUploadResult').innerHTML =
       '<h4>النص المستخرج من PDF — راجعه يدوياً</h4>' +
-      `<pre style="white-space:pre-wrap">${esc(row.extracted_text)}</pre>`;
-
-    $('#taxReviewItems').dataset.taxId = id;
+      `<pre style="white-space:pre-wrap">${esc(row.extracted_text)}</pre>` +
+      `<p>المواد المقترحة: ${suggested.length}. راجع مطابقة كل مادة مع المخزون.</p>`;    $('#taxReviewItems').dataset.taxId = id;
   } catch (error) {
     toast(error.message);
   }
