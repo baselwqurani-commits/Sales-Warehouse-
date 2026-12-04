@@ -14,7 +14,19 @@ async function refresh(){
  await loadInvoices();await dashboard();
 }
 async function dashboard(){let d=await api('/api/dashboard');$('#stats').innerHTML=[['مبيعات اليوم',fmt(d.today_sales)+' ر.س'],['فواتير اليوم',d.today_invoices],['وحدات المخزون',d.stock_units],['ديون الزبائن',fmt(d.customer_debts)+' ر.س']].map(x=>`<div class="stat"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('')}
-async function loadInvoices(){let a=await api('/api/invoices');$('#invoicesTable').innerHTML=table(a,[[r=>esc(r.number),'رقم الفاتورة'],[r=>esc(r.customer_name||'—'),'الزبون'],[r=>r.kind==='cash'?'نقدية':'آجلة','النوع'],[r=>fmt(r.total),'الإجمالي'],[r=>esc(r.created_at),'التاريخ'],[r=>`<button onclick="viewInvoice(${r.id})">عرض / طباعة</button>`,'']])}
+async function loadInvoices(){
+  let a=await api('/api/invoices');
+  $('#invoicesTable').innerHTML=table(a,[
+    [r=>r.id,'رقم السجل الداخلي'],
+    [r=>esc(r.number),'رقم الفاتورة'],
+    [r=>r.source_type==='tax'?'ضريبية':'عادية','مصدر الفاتورة'],
+    [r=>esc(r.customer_name||'—'),'الزبون'],
+    [r=>r.kind==='cash'?'نقدية':'آجلة','النوع'],
+    [r=>fmt(r.total),'الإجمالي'],
+    [r=>esc(r.created_at),'التاريخ'],
+    [r=>`<button onclick="viewInvoice(${r.id})">عرض / طباعة</button>`,'']
+  ]);
+}
 $('#taxUploadForm').onsubmit = async e => {
   e.preventDefault();
 
