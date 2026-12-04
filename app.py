@@ -90,6 +90,13 @@ invoice_cols = {
         con.execute(
             "ALTER TABLE invoices ADD COLUMN external_number TEXT DEFAULT ''"
         )
+            tax_cols = {
+        row[1] for row in con.execute("PRAGMA table_info(tax_invoice_imports)")
+    }
+    if "invoice_id" not in tax_cols:
+        con.execute(
+            "ALTER TABLE tax_invoice_imports ADD COLUMN invoice_id INTEGER"
+        )
     con.commit(); con.close()
 
 def err(msg, code=400): return jsonify({"error": msg}), code
