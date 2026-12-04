@@ -404,7 +404,13 @@ def list_tax_invoices():
         FROM tax_invoice_imports
         ORDER BY id DESC
     """).fetchall()
-    return jsonify([dict(x) for x in rows])
+    return jsonify([
+        {
+            **dict(x),
+            "suggested_items": extract_tax_items(x["extracted_text"])
+        }
+        for x in rows
+    ])
 
 
 @app.get("/api/tax-invoices/<int:tid>/pdf")
