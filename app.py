@@ -2,6 +2,8 @@ import os, io, sqlite3, shutil
 from datetime import datetime, date
 from flask import Flask, g, request, jsonify, render_template, send_file
 from openpyxl import Workbook
+from pypdf import PdfReader
+import hashlib
 
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.environ.get("DB_PATH", os.path.join(APP_DIR, "data", "sales.db"))
