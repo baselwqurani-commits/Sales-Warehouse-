@@ -66,6 +66,18 @@ def init_db():
       FOREIGN KEY(product_id) REFERENCES products(id));
     CREATE INDEX IF NOT EXISTS idx_invoice_date ON invoices(created_at);
     CREATE INDEX IF NOT EXISTS idx_pay_customer ON payments(customer_id);
+        CREATE TABLE IF NOT EXISTS tax_invoice_imports(
+      id INTEGER PRIMARY KEY,
+      file_hash TEXT UNIQUE NOT NULL,
+      file_name TEXT NOT NULL,
+      pdf_data BLOB NOT NULL,
+      invoice_number TEXT DEFAULT '',
+      invoice_date TEXT DEFAULT '',
+      extracted_text TEXT DEFAULT '',
+      payment_kind TEXT CHECK(payment_kind IN ('cash','credit')),
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL
+    );
     """)
     con.commit(); con.close()
 
