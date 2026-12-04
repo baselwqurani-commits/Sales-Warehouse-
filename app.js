@@ -79,17 +79,38 @@ window.reviewTaxInvoice = async id => {
 
     const suggested = row.suggested_items || [];
 
+        const normalizeName = value => String(value || '')
+      .toLowerCase()
+      .replace(/[أإآ]/g, 'ا')
+      .replace(/ة/g, 'ه')
+      .replace(/[ًٌٍَُِّْـ]/g, '')
+      .replace(/[^a-z0-9\u0600-\u06FF]/g, '');
+
     suggested.forEach(item => {
       addTaxReviewItem();
 
       const reviewRow = $('#taxReviewItems').lastElementChild;
+
       reviewRow.insertAdjacentHTML(
         'afterbegin',
         `<input class="taxDescription" value="${esc(item.description)}" readonly placeholder="وصف المادة المستخرج">`
       );
 
+      const extractedName = normalizeName(item.description);
+      const matched = products.find(p =>
+        normalizeName(p.name) === extractedName
+      );
+
+      const productSelect = reviewRow.querySelector('.taxProduct');
+      productSelect.value = matched ? String(matched.id) : '';
+
       reviewRow.querySelector('.taxQty').value = item.qty;
       reviewRow.querySelector('.taxPrice').value = item.unit_price;
+
+      if (!matched) {
+        reviewRow.style.border = '2px solid red';
+        reviewRow.title = 'لم يتم العثور على مادة مطابقة؛ اختر المادة الصحيحة';
+      }
     });
 
     $('#taxUploadResult').innerHTML =
