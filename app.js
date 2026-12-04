@@ -47,6 +47,21 @@ $('#taxUploadForm').onsubmit = async e => {
     toast(error.message);
   }
 };
+async function loadTaxInvoices() {
+  try {
+    const rows = await api('/api/tax-invoices');
+
+    $('#taxInvoicesTable').innerHTML = table(rows, [
+      [r => r.id, 'رقم السجل'],
+      [r => esc(r.file_name), 'اسم الملف'],
+      [r => esc(r.invoice_number || 'لم يحدد'), 'رقم الفاتورة'],
+      [r => r.status === 'approved' ? 'معتمدة' : 'بانتظار المراجعة', 'الحالة'],
+      [r => `<a href="/api/tax-invoices/${r.id}/pdf" target="_blank">فتح PDF</a>`, 'الملف']
+    ]);
+  } catch (error) {
+    toast(error.message);
+  }
+}
 $('#productForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),d=Object.fromEntries(f);try{await api('/api/products',{method:'POST',body:JSON.stringify(d)});e.target.reset();toast('تم حفظ المادة');refresh()}catch(x){toast(x.message)}};
 window.editPrice=async(id,p)=>{let x=products.find(a=>a.id===id);let code=prompt('رمز المادة',x.code);if(code===null)return;let name=prompt('اسم المادة',x.name);if(name===null)return;let v=prompt('سعر البيع الجديد',p);if(v===null)return;try{await api('/api/products/'+id,{method:'PUT',body:JSON.stringify({...x,code,name,price:v})});toast('تم تعديل السعر');refresh()}catch(e){toast(e.message)}};
 window.deleteProduct=async id=>{if(!confirm('تأكيد حذف المادة؟'))return;try{await api('/api/products/'+id,{method:'DELETE'});toast('تم الحذف');refresh()}catch(e){toast(e.message)}};
