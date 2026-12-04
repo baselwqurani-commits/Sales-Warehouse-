@@ -1,4 +1,4 @@
-import os, io, sqlite3, shutil
+import os, io, sqlite3, shutil, re
 from datetime import datetime, date
 from flask import Flask, g, request, jsonify, render_template, send_file
 from openpyxl import Workbook
@@ -299,6 +299,54 @@ def reports():
         ret=c.execute("SELECT COALESCE(SUM(r.total),0) FROM returns r JOIN invoices i ON i.id=r.invoice_id WHERE i.customer_id=? AND i.kind='credit'",(cu["id"],)).fetchone()[0]
         customers.append({"name":cu["name"],"balance":money(cu["opening_balance"]+invo-pay-ret)})
     return jsonify({"from":start,"to":end,"sales":money(sales),"cash":money(cash),"credit":money(credit),"invoices":inv,"debts":customers,"products":[dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")]})
+def extract_tax_items(text):
+    text = str(text).translate(str.maketrans(
+        "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
+        "01234567890123456789"
+    ))
+
+    results = []
+    number_pattern = r'\d+(?:[.,]\d+)?'
+
+    for line in text.splitlines():
+        line = line.strip()
+        matches = list(re.finditer(number_pattern, line))
+
+        if len(matches) < 3:
+            continue
+
+        values = []
+        for match in matches[-3:]:
+            value = match.group().replace(',', '.')
+            try:
+                values.append(float(value))
+            except ValueError:
+                values = []
+                break
+
+        if len(values) != 3:
+            continue
+
+        qty, price, total = values
+
+        if qty <= 0 or not qty.is_integer() or price < 0:
+            continue
+
+        if abs((qty * price) - total) > 0.05:
+            continue
+
+        name = line[:matches[-3].start()].strip(" :-|")
+        if not name:
+            continue
+
+        results.append({
+            "description": name,
+            "qty": int(qty),
+            "unit_price": price,
+            "line_total": total
+        })
+
+    return results
 @app.post("/api/tax-invoices/upload")
 def upload_tax_invoice():
     f = request.files.get("file")
