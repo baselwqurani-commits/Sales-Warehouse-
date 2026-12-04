@@ -2,6 +2,12 @@ const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 let products=[],customers=[],cart=[];
 const fmt=n=>Number(n||0).toLocaleString('ar-SA',{minimumFractionDigits:2,maximumFractionDigits:2});
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function formatDate(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (isNaN(d)) return value;
+  return d.toLocaleDateString('ar-SA-u-ca-gregory');
+}
 function toast(t){let x=$('#toast');x.textContent=t;x.style.display='block';setTimeout(()=>x.style.display='none',3000)}
 async function api(url,opts={}){let r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'حدث خطأ');return d}
 function table(rows,cols){if(!rows.length)return '<p class="muted">لا توجد بيانات حتى الآن</p>';return '<table><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+c[0](r)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
