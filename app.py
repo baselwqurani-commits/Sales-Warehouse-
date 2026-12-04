@@ -339,6 +339,35 @@ def upload_tax_invoice():
         "extracted_text": extracted,
         "status": "pending"
     }), 201
+@app.get("/api/tax-invoices")
+def list_tax_invoices():
+    c = db()
+    rows = c.execute("""
+        SELECT id, file_name, invoice_number, invoice_date,
+               extracted_text, status, created_at
+        FROM tax_invoice_imports
+        ORDER BY id DESC
+    """).fetchall()
+    return jsonify([dict(x) for x in rows])
+
+
+@app.get("/api/tax-invoices/<int:tid>/pdf")
+def tax_invoice_pdf(tid):
+    c = db()
+    row = c.execute("""
+        SELECT file_name, pdf_data
+        FROM tax_invoice_imports WHERE id=?
+    """, (tid,)).fetchone()
+
+    if not row:
+        return err("الفاتورة غير موجودة", 404)
+
+    return send_file(
+        io.BytesIO(row["pdf_data"]),
+        mimetype="application/pdf",
+        as_attachment=True,
+        download_name=row["file_name"]
+    )
 @app.get("/api/export.xlsx")
 def export_xlsx():
     c=db(); wb=Workbook(); ws=wb.active; ws.title="المواد"
