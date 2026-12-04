@@ -56,12 +56,84 @@ async function loadTaxInvoices() {
       [r => esc(r.file_name), 'اسم الملف'],
       [r => esc(r.invoice_number || 'لم يحدد'), 'رقم الفاتورة'],
       [r => r.status === 'approved' ? 'معتمدة' : 'بانتظار المراجعة', 'الحالة'],
-      [r => `<a href="/api/tax-invoices/${r.id}/pdf" target="_blank">فتح PDF</a>`, 'الملف']
+[r => `<a href="/api/tax-invoices/${r.id}/pdf" target="_blank">فتح PDF</a> <button onclick="reviewTaxInvoice(${r.id})">مراجعة</button>`, 'الملف']
     ]);
   } catch (error) {
     toast(error.message);
   }
 }
+window.reviewTaxInvoice = async id => {
+  try {
+    const rows = await api('/api/tax-invoices');
+    const row = rows.find(x => x.id === id);
+    if (!row) return toast('الفاتورة غير موجودة');
+
+    $('#taxReviewId').value = id;
+    $('#taxInvoiceNumber').value = row.invoice_number || '';
+    $('#taxInvoiceDate').value = row.invoice_date || '';
+    $('#taxCustomer').innerHTML =
+      '<option value="">اختر الزبون للفاتورة الآجلة</option>' +
+      customers.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join('');
+
+    $('#taxReviewItems').innerHTML = '';
+    $('#taxUploadResult').innerHTML =
+      '<h4>النص المستخرج من PDF — راجعه يدوياً</h4>' +
+      `<pre style="white-space:pre-wrap">${esc(row.extracted_text)}</pre>`;
+
+    $('#taxReviewItems').dataset.taxId = id;
+  } catch (error) {
+    toast(error.message);
+  }
+};
+
+function addTaxReviewItem() {
+  const row = document.createElement('div');
+  row.className = 'formgrid';
+  row.innerHTML = `
+    <select class="taxProduct">
+      ${products.map(p => `<option value="${p.id}">${esc(p.name)} — متوفر ${p.qty}</option>`).join('')}
+    </select>
+    <input class="taxQty" type="number" min="1" value="1" placeholder="الكمية">
+    <input class="taxPrice" type="number" min="0" step=".01" placeholder="سعر الوحدة">
+    <button type="button" class="removeTaxItem">حذف</button>
+  `;
+  row.querySelector('.removeTaxItem').onclick = () => row.remove();
+  $('#taxReviewItems').appendChild(row);
+}
+
+$('#addTaxItem').onclick = addTaxReviewItem;
+
+$('#taxApproveForm').onsubmit = async e => {
+  e.preventDefault();
+
+  const id = $('#taxReviewId').value;
+  const items = [...$('#taxReviewItems').querySelectorAll('.formgrid')].map(row => ({
+    product_id: Number(row.querySelector('.taxProduct').value),
+    qty: Number(row.querySelector('.taxQty').value),
+    unit_price: Number(row.querySelector('.taxPrice').value)
+  }));
+
+  try {
+    const result = await api(`/api/tax-invoices/${id}/approve`, {
+      method: 'POST',
+      body: JSON.stringify({
+        invoice_number: $('#taxInvoiceNumber').value,
+        invoice_date: $('#taxInvoiceDate').value,
+        payment_kind: $('#taxPaymentKind').value,
+        customer_id: $('#taxCustomer').value || null,
+        items
+      })
+    });
+
+    toast('تم اعتماد الفاتورة وخصم المخزون');
+    e.target.reset();
+    $('#taxReviewItems').innerHTML = '';
+    await refresh();
+    await loadTaxInvoices();
+  } catch (error) {
+    toast(error.message);
+  }
+};
 $('#productForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),d=Object.fromEntries(f);try{await api('/api/products',{method:'POST',body:JSON.stringify(d)});e.target.reset();toast('تم حفظ المادة');refresh()}catch(x){toast(x.message)}};
 window.editPrice=async(id,p)=>{let x=products.find(a=>a.id===id);let code=prompt('رمز المادة',x.code);if(code===null)return;let name=prompt('اسم المادة',x.name);if(name===null)return;let v=prompt('سعر البيع الجديد',p);if(v===null)return;try{await api('/api/products/'+id,{method:'PUT',body:JSON.stringify({...x,code,name,price:v})});toast('تم تعديل السعر');refresh()}catch(e){toast(e.message)}};
 window.deleteProduct=async id=>{if(!confirm('تأكيد حذف المادة؟'))return;try{await api('/api/products/'+id,{method:'DELETE'});toast('تم الحذف');refresh()}catch(e){toast(e.message)}};
