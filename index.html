@@ -21,6 +21,27 @@
     <div id="taxUploadResult"></div>
   </div>
   <div class="panel">
+  <h3>مراجعة واعتماد الفاتورة الضريبية</h3>
+  <form id="taxApproveForm">
+    <input type="hidden" id="taxReviewId">
+    <div class="formgrid">
+      <input id="taxInvoiceNumber" placeholder="رقم الفاتورة الضريبية" required>
+      <input id="taxInvoiceDate" type="date" required>
+      <select id="taxPaymentKind">
+        <option value="cash">نقدية</option>
+        <option value="credit">آجلة</option>
+      </select>
+      <select id="taxCustomer">
+        <option value="">اختر الزبون للفاتورة الآجلة</option>
+      </select>
+    </div>
+    <h4>مواد الفاتورة</h4>
+    <div id="taxReviewItems"></div>
+    <button type="button" id="addTaxItem">إضافة مادة</button>
+    <button type="submit">اعتماد الفاتورة وخصم المخزون</button>
+  </form>
+</div>
+  <div class="panel">
     <h3>الفواتير الضريبية المرفوعة</h3>
     <div id="taxInvoicesTable"></div>
   </div>
