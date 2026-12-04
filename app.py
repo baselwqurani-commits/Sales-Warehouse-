@@ -300,7 +300,7 @@ def reports():
         pay=c.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE customer_id=?",(cu["id"],)).fetchone()[0]
         ret=c.execute("SELECT COALESCE(SUM(r.total),0) FROM returns r JOIN invoices i ON i.id=r.invoice_id WHERE i.customer_id=? AND i.kind='credit'",(cu["id"],)).fetchone()[0]
         customers.append({"name":cu["name"],"balance":money(cu["opening_balance"]+invo-pay-ret)})
-    return jsonify({"from":start,"to":end,"sales":money(sales),"cash":money(cash),"credit":money(credit),"invoices":inv,"debts":customers,"products":[dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")]})
+    return jsonify({"from":start,"to":end,"sales":money(sales),"regular_sales":money(regular_sales),"tax_sales":money(tax_sales),"cash":money(cash),"credit":money(credit),"invoices":inv,"debts":customers,"products":[dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")]})
 def extract_tax_items(text):
     text = str(text).translate(str.maketrans(
         "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
