@@ -126,7 +126,8 @@ function addTaxReviewItem() {
   const row = document.createElement('div');
   row.className = 'formgrid';
   row.innerHTML = `
-    <select class="taxProduct">
+    <select class="taxProduct" required>
+      <option value="">اختر مادة المخزون</option>
       ${products.map(p => `<option value="${p.id}">${esc(p.name)} — متوفر ${p.qty}</option>`).join('')}
     </select>
     <input class="taxQty" type="number" min="1" value="1" placeholder="الكمية">
