@@ -79,7 +79,7 @@ def init_db():
       created_at TEXT NOT NULL
     );
     """)
-        invoice_cols = {
+invoice_cols = {
         row[1] for row in con.execute("PRAGMA table_info(invoices)")
     }
     if "source_type" not in invoice_cols:
