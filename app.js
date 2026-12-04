@@ -15,6 +15,38 @@ async function refresh(){
 }
 async function dashboard(){let d=await api('/api/dashboard');$('#stats').innerHTML=[['مبيعات اليوم',fmt(d.today_sales)+' ر.س'],['فواتير اليوم',d.today_invoices],['وحدات المخزون',d.stock_units],['ديون الزبائن',fmt(d.customer_debts)+' ر.س']].map(x=>`<div class="stat"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('')}
 async function loadInvoices(){let a=await api('/api/invoices');$('#invoicesTable').innerHTML=table(a,[[r=>esc(r.number),'رقم الفاتورة'],[r=>esc(r.customer_name||'—'),'الزبون'],[r=>r.kind==='cash'?'نقدية':'آجلة','النوع'],[r=>fmt(r.total),'الإجمالي'],[r=>esc(r.created_at),'التاريخ'],[r=>`<button onclick="viewInvoice(${r.id})">عرض / طباعة</button>`,'']])}
+$('#taxUploadForm').onsubmit = async e => {
+  e.preventDefault();
+
+  const file = $('#taxPdfFile').files[0];
+  if (!file) return toast('اختر ملف PDF');
+
+  const form = new FormData();
+  form.append('file', file);
+
+  try {
+    const response = await fetch('/api/tax-invoices/upload', {
+      method: 'POST',
+      body: form
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) throw Error(data.error || 'فشل رفع الملف');
+
+    $('#taxUploadResult').innerHTML =
+      '<p>تم رفع الملف بنجاح.</p>' +
+      '<p>النص المستخرج من الفاتورة:</p>' +
+      '<pre style="white-space:pre-wrap">' +
+      esc(data.extracted_text) +
+      '</pre>';
+
+    toast('تم رفع الفاتورة');
+    e.target.reset();
+  } catch (error) {
+    toast(error.message);
+  }
+};
 $('#productForm').onsubmit=async e=>{e.preventDefault();let f=new FormData(e.target),d=Object.fromEntries(f);try{await api('/api/products',{method:'POST',body:JSON.stringify(d)});e.target.reset();toast('تم حفظ المادة');refresh()}catch(x){toast(x.message)}};
 window.editPrice=async(id,p)=>{let x=products.find(a=>a.id===id);let code=prompt('رمز المادة',x.code);if(code===null)return;let name=prompt('اسم المادة',x.name);if(name===null)return;let v=prompt('سعر البيع الجديد',p);if(v===null)return;try{await api('/api/products/'+id,{method:'PUT',body:JSON.stringify({...x,code,name,price:v})});toast('تم تعديل السعر');refresh()}catch(e){toast(e.message)}};
 window.deleteProduct=async id=>{if(!confirm('تأكيد حذف المادة؟'))return;try{await api('/api/products/'+id,{method:'DELETE'});toast('تم الحذف');refresh()}catch(e){toast(e.message)}};
