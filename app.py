@@ -375,6 +375,123 @@ def tax_invoice_pdf(tid):
         as_attachment=True,
         download_name=row["file_name"]
     )
+    @app.post("/api/tax-invoices/<int:tid>/approve")
+def approve_tax_invoice(tid):
+    c = db()
+    d = request.get_json(silent=True) or {}
+    items = d.get("items", [])
+    kind = d.get("payment_kind")
+    external_number = str(d.get("invoice_number", "")).strip()
+    invoice_date = str(d.get("invoice_date", "")).strip()
+    cid = d.get("customer_id")
+
+    if not external_number or not invoice_date:
+        return err("أدخل رقم الفاتورة وتاريخها")
+    if kind not in ("cash", "credit"):
+        return err("اختر نقدية أو آجلة")
+    if not items:
+        return err("أضف مواد الفاتورة")
+
+    if kind == "credit":
+        if not cid:
+            return err("الفاتورة الآجلة تتطلب اختيار زبون")
+        cust = c.execute(
+            "SELECT * FROM customers WHERE id=?", (cid,)
+        ).fetchone()
+        if not cust or not cust["credit_allowed"]:
+            return err("الزبون غير مسموح له بالشراء الآجل")
+
+    try:
+        c.execute("BEGIN IMMEDIATE")
+
+        imported = c.execute(
+            "SELECT * FROM tax_invoice_imports WHERE id=?", (tid,)
+        ).fetchone()
+
+        if not imported:
+            raise ValueError("الفاتورة المرفوعة غير موجودة")
+        if imported["status"] != "pending" or imported["invoice_id"]:
+            raise ValueError("الفاتورة سبق اعتمادها")
+
+        prepared = []
+        total = 0
+
+        for item in items:
+            pid = int(item["product_id"])
+            qty = int(item["qty"])
+            price = money(item["unit_price"])
+
+            if qty <= 0 or price < 0:
+                raise ValueError("تحقق من الكمية والسعر")
+
+            product = c.execute(
+                "SELECT * FROM products WHERE id=?", (pid,)
+            ).fetchone()
+
+            if not product:
+                raise ValueError("المادة غير موجودة")
+            if product["qty"] < qty:
+                raise ValueError(
+                    "الكمية المطلوبة من %s أكبر من المتوفر (%s)"
+                    % (product["name"], product["qty"])
+                )
+
+            line = money(qty * price)
+            total = money(total + line)
+            prepared.append((product, qty, price, line))
+
+        count = c.execute(
+            "SELECT COUNT(*) FROM invoices WHERE date(created_at)=date('now','localtime')"
+        ).fetchone()[0] + 1
+
+        number = "TAX-" + datetime.now().strftime("%Y%m%d") + "-" + str(count).zfill(4)
+
+        cur = c.execute("""
+            INSERT INTO invoices
+            (number,customer_id,kind,total,status,created_at,source_type,external_number)
+            VALUES(?,?,?,?,?,?,?,?)
+        """, (
+            number, cid if cid else None, kind, total,
+            "posted", now(), "tax", external_number
+        ))
+
+        iid = cur.lastrowid
+
+        for product, qty, price, line in prepared:
+            c.execute("""
+                INSERT INTO invoice_items
+                (invoice_id,product_id,product_name,qty,unit_price,line_total)
+                VALUES(?,?,?,?,?,?)
+            """, (iid, product["id"], product["name"], qty, price, line))
+
+            c.execute(
+                "UPDATE products SET qty=qty-? WHERE id=?",
+                (qty, product["id"])
+            )
+            c.execute("""
+                INSERT INTO stock_moves
+                (product_id,qty_change,reason,ref,created_at)
+                VALUES(?,?,?,?,?)
+            """, (product["id"], -qty, "بيع فاتورة ضريبية", number, now()))
+
+        c.execute("""
+            UPDATE tax_invoice_imports
+            SET invoice_number=?, invoice_date=?, payment_kind=?,
+                status='approved', invoice_id=?
+            WHERE id=?
+        """, (external_number, invoice_date, kind, iid, tid))
+
+        c.commit()
+        return jsonify({
+            "ok": True,
+            "invoice_id": iid,
+            "number": number,
+            "total": total
+        }), 201
+
+    except Exception as e:
+        c.rollback()
+        return err(str(e))
 @app.get("/api/export.xlsx")
 def export_xlsx():
     c=db(); wb=Workbook(); ws=wb.active; ws.title="المواد"
