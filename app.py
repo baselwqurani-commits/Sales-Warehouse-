@@ -307,46 +307,64 @@ def extract_tax_items(text):
         "01234567890123456789"
     ))
 
+    lines = [
+        re.sub(r'\s+', ' ', line).strip()
+        for line in text.splitlines()
+        if line.strip()
+    ]
+
     results = []
-    number_pattern = r'\d+(?:[.,]\d+)?'
+    number_pattern = r'(?<![A-Za-z])\d[\d,]*(?:\.\d+)?'
 
-    for line in text.splitlines():
-        line = line.strip()
-        matches = list(re.finditer(number_pattern, line))
+    def to_number(value):
+        value = value.replace(',', '')
+        return float(value)
 
-        if len(matches) < 3:
+    for index, line in enumerate(lines):
+        if not re.search(r'[A-Za-z]{2,}', line):
+            continue
+
+        if line.lower().startswith(('ml', 'mm', 'cm', 'kg')):
             continue
 
         values = []
-        for match in matches[-3:]:
-            value = match.group().replace(',', '.')
-            try:
-                values.append(float(value))
-            except ValueError:
-                values = []
+
+        for next_line in lines[index + 1:index + 14]:
+            for match in re.finditer(number_pattern, next_line):
+                try:
+                    values.append(to_number(match.group()))
+                except ValueError:
+                    pass
+
+        found = None
+
+        for price_index, price in enumerate(values):
+            for qty_index in range(price_index + 1, len(values)):
+                qty = values[qty_index]
+
+                if qty <= 0 or not qty.is_integer():
+                    continue
+
+                for total_index in range(qty_index + 1, len(values)):
+                    total = values[total_index]
+
+                    if abs(price * qty - total) <= 0.05:
+                        found = (int(qty), price, total)
+                        break
+
+                if found:
+                    break
+
+            if found:
                 break
 
-        if len(values) != 3:
-            continue
-
-        qty, price, total = values
-
-        if qty <= 0 or not qty.is_integer() or price < 0:
-            continue
-
-        if abs((qty * price) - total) > 0.05:
-            continue
-
-        name = line[:matches[-3].start()].strip(" :-|")
-        if not name:
-            continue
-
-        results.append({
-            "description": name,
-            "qty": int(qty),
-            "unit_price": price,
-            "line_total": total
-        })
+        if found:
+            results.append({
+                "description": line,
+                "qty": found[0],
+                "unit_price": found[1],
+                "line_total": found[2]
+            })
 
     return results
 @app.post("/api/tax-invoices/upload")
