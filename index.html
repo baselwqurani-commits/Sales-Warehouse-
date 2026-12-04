@@ -10,6 +10,8 @@
 <section id="invoices" class="page hidden"><div class="panel"><h3>فاتورة مبيعات جديدة</h3><form id="invoiceForm"><div class="formgrid"><select name="kind"><option value="cash">نقدية</option><option value="credit">آجلة</option></select><select name="customer_id" id="invoiceCustomer"><option value="">اختر الزبون (للآجل)</option></select></div><div class="formgrid itemrow"><select id="itemProduct"></select><input id="itemQty" type="number" min="1" value="1" placeholder="الكمية"><input id="itemPrice" type="number" min="0" step=".01" placeholder="سعر الوحدة"><button type="button" id="addItem">إضافة للسلة</button></div><div id="cart"></div><p class="total">الإجمالي: <b id="cartTotal">0.00</b></p><button>اعتماد الفاتورة وخصم المخزون</button></form></div><div class="panel"><h3>الفواتير السابقة</h3><div id="invoicesTable"></div></div></section>
 <section id="taxInvoices" class="page hidden">
   <div class="panel">
+    <h2>مؤسسة تركي آل سيف للتجارة والمقاولات</h2>
+<p>نظام الفواتير الضريبية</p>
     <h3>رفع فاتورة ضريبية</h3>
     <p>ارفع ملف PDF لمراجعته قبل اعتماد الفاتورة.</p>
     <form id="taxUploadForm" class="formgrid">
