@@ -101,7 +101,10 @@ function addTaxReviewItem() {
   $('#taxReviewItems').appendChild(row);
 }
 
-$('#addTaxItem').onclick = addTaxReviewItem;
+$('#addTaxItem').onclick = () => {
+  if (!products.length) return toast('أضف مواد للمخزون أولاً');
+  addTaxReviewItem();
+};
 
 $('#taxApproveForm').onsubmit = async e => {
   e.preventDefault();
