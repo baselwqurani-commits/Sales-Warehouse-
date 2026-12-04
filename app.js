@@ -233,5 +233,5 @@ $('#runReport').onclick=async()=>{
   }
 };
 $$('nav button').forEach(b=>b.onclick=()=>{$$('nav button').forEach(x=>x.classList.remove('active'));b.classList.add('active');$$('.page').forEach(x=>x.classList.add('hidden'));$('#'+b.dataset.page).classList.remove('hidden');$('#heading').textContent=b.textContent;if(b.dataset.page==='reports')$('#runReport').click();if(b.dataset.page==='taxInvoices')loadTaxInvoices()});
-$('#today').textContent=new Date().toLocaleDateString('ar-SA',{dateStyle:'full'});let dt=new Date().toISOString().slice(0,10);$('#fromDate').value=dt;$('#toDate').value=dt;
+$('#today').textContent=new Date().toLocaleDateString('ar-SA-u-ca-gregory',{dateStyle:'full'});
 refresh().catch(e=>toast(e.message));
