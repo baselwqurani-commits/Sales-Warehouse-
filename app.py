@@ -375,9 +375,14 @@ def create_return(iid):
         rid=cur.lastrowid
         for orig,qty,line in prepared:
             c.execute("INSERT INTO return_items(return_id,invoice_item_id,product_id,qty,unit_price,line_total) VALUES(?,?,?,?,?,?)",(rid,orig["id"],orig["product_id"],qty,orig["unit_price"],line))
-            c.execute("UPDATE products SET qty=qty+? WHERE id=?",(qty,orig["product_id"]))
-            c.execute("INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at) VALUES(?,?,?,?,?)",(orig["product_id"],qty,"مرتجع",str(iid),now()))
-        c.commit(); return jsonify({"id":rid,"total":total}),201
+            c.execute(
+                "UPDATE warehouse_stock SET qty=qty+? WHERE warehouse_id=? AND product_id=?",
+                (qty, inv["warehouse_id"], orig["product_id"])
+            )
+            c.execute(
+                "INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at,warehouse_id) VALUES(?,?,?,?,?,?)",
+                (orig["product_id"], qty, "مرتجع", str(iid), now(), inv["warehouse_id"])
+            )        c.commit(); return jsonify({"id":rid,"total":total}),201
     except Exception as e: c.rollback(); return err(str(e))
 
 @app.get("/api/stock")
