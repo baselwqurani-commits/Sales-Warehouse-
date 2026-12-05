@@ -286,34 +286,68 @@ def invoices():
     if request.method=="GET":
         rows=c.execute("""SELECT i.*,c.name customer_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id ORDER BY i.id DESC""")
         return jsonify([dict(x) for x in rows])
-    d=request.json or {}; items=d.get("items",[])
+        d=request.json or {}
+    items=d.get("items",[])
     if not items: return err("الفاتورة لا تحتوي مواد")
     kind=d.get("kind")
     if kind not in ("cash","credit"): return err("نوع الفاتورة غير صحيح")
     cid=d.get("customer_id")
+    warehouse_id=d.get("warehouse_id")
+
+    if not warehouse_id:
+        return err("اختر موقع إخراج البضاعة")
+
     if kind=="credit":
         if not cid: return err("الفاتورة الآجلة تتطلب اختيار زبون")
         cust=c.execute("SELECT * FROM customers WHERE id=?",(cid,)).fetchone()
         if not cust or not cust["credit_allowed"]: return err("هذا الزبون غير مسموح له بالشراء الآجل")
+
     try:
         c.execute("BEGIN IMMEDIATE")
+        warehouse=c.execute("SELECT id FROM warehouses WHERE id=?",(warehouse_id,)).fetchone()
+        if not warehouse: raise ValueError("موقع التخزين غير صحيح")
+
         prepared=[]; total=0
         for it in items:
             pid=int(it["product_id"]); qty=int(it["qty"]); price=money(it["unit_price"])
             if qty<=0 or price<0: raise ValueError("كمية أو سعر غير صحيح")
             p=c.execute("SELECT * FROM products WHERE id=?",(pid,)).fetchone()
             if not p: raise ValueError("مادة غير موجودة")
-            if p["qty"]<qty: raise ValueError("الكمية المطلوبة من %s أكبر من المتوفر (%s)"%(p["name"],p["qty"]))
-            line=money(qty*price); total=money(total+line); prepared.append((p,qty,price,line))
+
+            stock=c.execute(
+                "SELECT qty FROM warehouse_stock WHERE warehouse_id=? AND product_id=?",
+                (warehouse_id,pid)
+            ).fetchone()
+            available=stock["qty"] if stock else 0
+            if available<qty:
+                raise ValueError("الكمية المطلوبة من %s أكبر من المتوفر في الموقع (%s)"%(p["name"],available))
+
+            line=money(qty*price); total=money(total+line)
+            prepared.append((p,qty,price,line))
+
         num="INV-"+datetime.now().strftime("%Y%m%d")+"-"+str(c.execute("SELECT COUNT(*) FROM invoices WHERE date(created_at)=date('now','localtime')").fetchone()[0]+1).zfill(4)
-        cur=c.execute("INSERT INTO invoices(number,customer_id,kind,total,created_at) VALUES(?,?,?,?,?)",(num,cid if cid else None,kind,total,now()))
+        cur=c.execute(
+            "INSERT INTO invoices(number,customer_id,kind,total,created_at,warehouse_id) VALUES(?,?,?,?,?,?)",
+            (num,cid if cid else None,kind,total,now(),warehouse_id)
+        )
         iid=cur.lastrowid
+
         for p,qty,price,line in prepared:
             c.execute("INSERT INTO invoice_items(invoice_id,product_id,product_name,qty,unit_price,line_total) VALUES(?,?,?,?,?,?)",(iid,p["id"],p["name"],qty,price,line))
-            c.execute("UPDATE products SET qty=qty-? WHERE id=?",(qty,p["id"]))
-            c.execute("INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at) VALUES(?,?,?,?,?)",(p["id"],-qty,"بيع",num,now()))
-        c.commit(); return jsonify({"id":iid,"number":num,"total":total}),201
+            c.execute(
+                "UPDATE warehouse_stock SET qty=qty-? WHERE warehouse_id=? AND product_id=?",
+                (qty,warehouse_id,p["id"])
+            )
+            c.execute(
+                "INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at,warehouse_id) VALUES(?,?,?,?,?,?)",
+                (p["id"],-qty,"بيع",num,now(),warehouse_id)
+            )
+
+        c.commit()
+        return jsonify({"id":iid,"number":num,"total":total}),201
     except Exception as e:
+        c.rollback()
+        return err(str(e))    except Exception as e:
         c.rollback(); return err(str(e))
 
 @app.get("/api/invoices/<int:iid>")
