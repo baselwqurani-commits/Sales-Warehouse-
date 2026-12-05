@@ -348,7 +348,6 @@ def invoices():
     except Exception as e:
         c.rollback()
         return err(str(e))
-        c.rollback(); return err(str(e))
 
 @app.get("/api/invoices/<int:iid>")
 def invoice_detail(iid):
