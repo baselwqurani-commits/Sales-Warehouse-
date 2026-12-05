@@ -599,7 +599,7 @@ def approve_tax_invoice(tid):
             qty = int(item["qty"])
             price = money(item["unit_price"])
 
-                        if qty <= 0 or price < 0:
+            if qty <= 0 or price < 0:
                 raise ValueError("تحقق من الكمية والسعر")
 
             product = c.execute(
@@ -623,9 +623,10 @@ def approve_tax_invoice(tid):
 
             line = money(qty * price)
             total = money(total + line)
-            prepared.append((product, qty, price, line))        count = c.execute(
-            "SELECT COUNT(*) FROM invoices WHERE date(created_at)=date('now','localtime')"
-        ).fetchone()[0] + 1
+            prepared.append((product, qty, price, line))
+
+        count = c.execute(
+            "SELECT COUNT(*) FROM invoices WHERE date(created_at)=date('now','localtime')"        ).fetchone()[0] + 1
 
         number = "TAX-" + datetime.now().strftime("%Y%m%d") + "-" + str(count).zfill(4)
 
