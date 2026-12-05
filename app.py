@@ -654,11 +654,9 @@ def approve_tax_invoice(tid):
                 (qty, warehouse_id, product["id"])
             )
             c.execute("""
-                INSERT INTO stock_moves
-                (product_id,qty_change,reason,ref,created_at)
-                VALUES(?,?,?,?,?)
-            """, (product["id"], -qty, "بيع فاتورة ضريبية", number, now()))
-
+                (product_id,qty_change,reason,ref,created_at,warehouse_id)
+                VALUES(?,?,?,?,?,?)
+            """, (product["id"], -qty, "بيع فاتورة ضريبية", number, now(), warehouse_id))
         c.execute("""
             UPDATE tax_invoice_imports
             SET invoice_number=?, invoice_date=?, payment_kind=?,
