@@ -213,9 +213,7 @@ def products():
         return err("رمز المادة مستخدم مسبقاً")
     except (KeyError,ValueError,TypeError):
         c.rollback()
-        return err("بيانات غير صحيحة")    except sqlite3.IntegrityError: c.rollback(); return err("رمز المادة مستخدم مسبقاً")
-    except (KeyError,ValueError,TypeError): c.rollback(); return err("بيانات غير صحيحة")
-
+        return err("بيانات غير صحيحة")
 @app.route("/api/products/<int:pid>", methods=["PUT","DELETE"])
 def product_detail(pid):
     c=db()
