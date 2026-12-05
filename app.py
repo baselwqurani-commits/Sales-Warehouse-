@@ -78,6 +78,25 @@ def init_db():
       status TEXT NOT NULL DEFAULT 'pending',
       created_at TEXT NOT NULL
     );
+        CREATE TABLE IF NOT EXISTS warehouses(
+      id INTEGER PRIMARY KEY,
+      name TEXT NOT NULL UNIQUE
+    );
+
+    INSERT OR IGNORE INTO warehouses(name) VALUES
+      ('مستودع خميس مشيط'),
+      ('مستودع جيزان'),
+      ('معرض صبيا');
+
+    CREATE TABLE IF NOT EXISTS warehouse_stock(
+      id INTEGER PRIMARY KEY,
+      warehouse_id INTEGER NOT NULL,
+      product_id INTEGER NOT NULL,
+      qty INTEGER NOT NULL DEFAULT 0 CHECK(qty>=0),
+      UNIQUE(warehouse_id, product_id),
+      FOREIGN KEY(warehouse_id) REFERENCES warehouses(id),
+      FOREIGN KEY(product_id) REFERENCES products(id)
+    );
     """)
     invoice_cols = {
         row[1] for row in con.execute("PRAGMA table_info(invoices)")
