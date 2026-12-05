@@ -97,6 +97,17 @@ def init_db():
       FOREIGN KEY(warehouse_id) REFERENCES warehouses(id),
       FOREIGN KEY(product_id) REFERENCES products(id)
     );
+        CREATE TABLE IF NOT EXISTS stock_transfers(
+      id INTEGER PRIMARY KEY,
+      product_id INTEGER NOT NULL,
+      from_warehouse_id INTEGER NOT NULL,
+      to_warehouse_id INTEGER NOT NULL,
+      qty INTEGER NOT NULL CHECK(qty>0),
+      created_at TEXT NOT NULL,
+      FOREIGN KEY(product_id) REFERENCES products(id),
+      FOREIGN KEY(from_warehouse_id) REFERENCES warehouses(id),
+      FOREIGN KEY(to_warehouse_id) REFERENCES warehouses(id)
+    );
     """)
     invoice_cols = {
         row[1] for row in con.execute("PRAGMA table_info(invoices)")
