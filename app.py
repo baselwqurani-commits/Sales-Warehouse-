@@ -633,11 +633,11 @@ def approve_tax_invoice(tid):
 
         cur = c.execute("""
             INSERT INTO invoices
-            (number,customer_id,kind,total,status,created_at,source_type,external_number)
-            VALUES(?,?,?,?,?,?,?,?)
+            (number,customer_id,kind,total,status,created_at,source_type,external_number,warehouse_id)
+            VALUES(?,?,?,?,?,?,?,?,?)
         """, (
             number, cid if cid else None, kind, total,
-            "posted", now(), "tax", external_number
+            "posted", now(), "tax", external_number, warehouse_id
         ))
 
         iid = cur.lastrowid
