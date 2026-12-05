@@ -626,7 +626,8 @@ def approve_tax_invoice(tid):
             prepared.append((product, qty, price, line))
 
         count = c.execute(
-            "SELECT COUNT(*) FROM invoices WHERE date(created_at)=date('now','localtime')"        ).fetchone()[0] + 1
+            "SELECT COUNT(*) FROM invoices WHERE date(created_at)=date('now','localtime')"
+        ).fetchone()[0] + 1
 
         number = "TAX-" + datetime.now().strftime("%Y%m%d") + "-" + str(count).zfill(4)
 
