@@ -278,7 +278,7 @@ def create_stock_transfer():
             return err("أدخل كمية أكبر من صفر")
         if not c.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
             return err("المادة غير موجودة")
-        if not c.execute("SELECT 1 FROM warehouses WHERE id IN (?,?) GROUP BY id HAVING COUNT(*)=2", (source, target)).fetchone():
+if c.execute("SELECT COUNT(*) FROM warehouses WHERE id IN (?,?)", (source, target)).fetchone()[0] != 2:
             return err("تحقق من مواقع التخزين")
 
         c.execute("BEGIN IMMEDIATE")
