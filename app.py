@@ -658,6 +658,7 @@ def approve_tax_invoice(tid):
                 (product_id,qty_change,reason,ref,created_at,warehouse_id)
                 VALUES(?,?,?,?,?,?)
             """, (product["id"], -qty, "بيع فاتورة ضريبية", number, now(), warehouse_id))
+        c.execute("""
             UPDATE tax_invoice_imports
             SET invoice_number=?, invoice_date=?, payment_kind=?,
                 status='approved', invoice_id=?
