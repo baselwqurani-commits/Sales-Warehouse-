@@ -21,7 +21,7 @@ async function refresh(){
   $('#invoiceWarehouse').innerHTML=warehouseOptions;
   $('#taxWarehouse').innerHTML=warehouseOptions;
 
-  $('#productsTable').innerHTML=table(products,[ [r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.total_stock,'إجمالي الكمية'],[r=>esc(r.warehouse_stock||'لا يوجد رصيد'),'تفصيل المواقع'],[r=>fmt(r.price),'السعر'],[r=>`<button onclick="editPrice(${r.id},${r.price})">تعديل السعر</button> <button onclick="deleteProduct(${r.id})">حذف</button>`,'إجراء'] ]);
+$('#productsTable').innerHTML=table(products,[ [r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.total_stock,'إجمالي الكمية'],[r=>esc(r.warehouse_stock||'لا يوجد رصيد'),'تفصيل المواقع'],[r=>fmt(r.price),'السعر'],[r=>`<button onclick="addStock(${r.id})">إضافة مخزون</button> <button onclick="editPrice(${r.id},${r.price})">تعديل السعر</button> <button onclick="deleteProduct(${r.id})">حذف</button>`,'إجراء'] ]);
  $('#customersTable').innerHTML=table(customers,[[r=>esc(r.name),'الاسم'],[r=>esc(r.phone),'الهاتف'],[r=>r.credit_allowed?'آجل':'نقدي فقط','نوع الحساب'],[r=>fmt(r.opening_balance),'الرصيد الافتتاحي'],[r=>`<button onclick="showStatement(${r.id})">كشف الحساب</button> <button onclick="addPayment(${r.id})">تسجيل دفعة</button> <button onclick="editCustomer(${r.id})">تعديل</button>`,'إجراء']]);
  $('#invoiceCustomer').innerHTML='<option value="">اختر الزبون (للآجل)</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
 $('#itemProduct').innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} — إجمالي المخزون ${p.total_stock}</option>`).join('');
