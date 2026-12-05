@@ -193,6 +193,7 @@ $('#addTaxItem').onclick = () => {
   if (!products.length) return toast('أضف مواد للمخزون أولاً');
   addTaxReviewItem();
 };
+$('#taxWarehouse').onchange=()=>{$('#taxReviewItems').innerHTML='';};
 
 $('#taxApproveForm').onsubmit = async e => {
   e.preventDefault();
