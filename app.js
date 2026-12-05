@@ -22,7 +22,23 @@ async function refresh(){
   $('#taxWarehouse').innerHTML=warehouseOptions;
 
 $('#productsTable').innerHTML=table(products,[ [r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.total_stock,'إجمالي الكمية'],[r=>esc(r.warehouse_stock||'لا يوجد رصيد'),'تفصيل المواقع'],[r=>fmt(r.price),'السعر'],[r=>`<button onclick="addStock(${r.id})">إضافة مخزون</button> <button onclick="editPrice(${r.id},${r.price})">تعديل السعر</button> <button onclick="deleteProduct(${r.id})">حذف</button>`,'إجراء'] ]);
- $('#customersTable').innerHTML=table(customers,[[r=>esc(r.name),'الاسم'],[r=>esc(r.phone),'الهاتف'],[r=>r.credit_allowed?'آجل':'نقدي فقط','نوع الحساب'],[r=>fmt(r.opening_balance),'الرصيد الافتتاحي'],[r=>`<button onclick="showStatement(${r.id})">كشف الحساب</button> <button onclick="addPayment(${r.id})">تسجيل دفعة</button> <button onclick="editCustomer(${r.id})">تعديل</button>`,'إجراء']]);
+window.addStock=async id=>{
+  const p=products.find(x=>x.id===id);
+  if(!p)return;
+  try{
+    const warehouses=await api('/api/warehouses');
+    const choice=prompt('اختر موقع التخزين برقم:\n'+warehouses.map(w=>w.id+' - '+w.name).join('\n'));
+    if(choice===null)return;
+    const warehouse=warehouses.find(w=>w.id===Number(choice));
+    if(!warehouse)return toast('رقم الموقع غير صحيح');
+    const qty=Number(prompt('أدخل الكمية المراد إضافتها'));
+    if(!Number.isInteger(qty)||qty<=0)return toast('أدخل كمية صحيحة أكبر من صفر');
+    await api('/api/products/'+id+'/stock',{method:'POST',body:JSON.stringify({warehouse_id:warehouse.id,qty})});
+    toast('تمت إضافة المخزون');
+    await refresh();
+  }catch(e){toast(e.message)}
+}; 
+  $('#customersTable').innerHTML=table(customers,[[r=>esc(r.name),'الاسم'],[r=>esc(r.phone),'الهاتف'],[r=>r.credit_allowed?'آجل':'نقدي فقط','نوع الحساب'],[r=>fmt(r.opening_balance),'الرصيد الافتتاحي'],[r=>`<button onclick="showStatement(${r.id})">كشف الحساب</button> <button onclick="addPayment(${r.id})">تسجيل دفعة</button> <button onclick="editCustomer(${r.id})">تعديل</button>`,'إجراء']]);
  $('#invoiceCustomer').innerHTML='<option value="">اختر الزبون (للآجل)</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
 $('#itemProduct').innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} — إجمالي المخزون ${p.total_stock}</option>`).join('');
  await loadInvoices();
