@@ -171,7 +171,7 @@ def products():
     c=db()
     if request.method=="GET":
         return jsonify([dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")])
-       d=request.json or {}
+    d=request.json or {}
     try:
         code=str(d["code"]).strip()
         name=str(d["name"]).strip()
