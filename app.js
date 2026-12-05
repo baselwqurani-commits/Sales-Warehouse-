@@ -144,9 +144,12 @@ window.reviewTaxInvoice = async id => {
       );
 
       const extractedName = normalizeName(item.description);
-      const matched = products.find(p =>
-        normalizeName(p.name) === extractedName
-      );
+            const warehouseId = Number($('#taxWarehouse').value);
+      const matched = products.find(p => {
+        const stock = p.warehouse_stock?.split(' | ').find(x => x.startsWith(warehouseId + ':'));
+        return normalizeName(p.name) === extractedName &&
+          stock && Number(stock.split(': ')[1]) > 0;
+      });
 
       const productSelect = reviewRow.querySelector('.taxProduct');
       productSelect.value = matched ? String(matched.id) : '';
