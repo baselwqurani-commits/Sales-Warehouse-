@@ -284,7 +284,7 @@ def add_payment(cid):
 def invoices():
     c=db()
     if request.method=="GET":
-        rows=c.execute("""SELECT i.*,c.name customer_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id ORDER BY i.id DESC""")
+        rows=c.execute("""SELECT i.*,c.name customer_name,w.name warehouse_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id LEFT JOIN warehouses w ON w.id=i.warehouse_id ORDER BY i.id DESC""")
         return jsonify([dict(x) for x in rows])
     d=request.json or {}
     items=d.get("items",[])
