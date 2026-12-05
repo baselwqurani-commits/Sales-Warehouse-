@@ -559,6 +559,7 @@ def approve_tax_invoice(tid):
     external_number = str(d.get("invoice_number", "")).strip()
     invoice_date = str(d.get("invoice_date", "")).strip()
     cid = d.get("customer_id")
+    warehouse_id = d.get("warehouse_id")
 
     if not external_number or not invoice_date:
         return err("أدخل رقم الفاتورة وتاريخها")
