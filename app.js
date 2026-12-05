@@ -198,6 +198,7 @@ $('#taxWarehouse').onchange=()=>{$('#taxReviewItems').innerHTML='';};
 $('#taxApproveForm').onsubmit = async e => {
   e.preventDefault();
 
+  if(!Number($('#taxWarehouse').value))return toast('اختر موقع إخراج البضاعة');
   const id = $('#taxReviewId').value;
   const items = [...$('#taxReviewItems').querySelectorAll('.formgrid')].map(row => ({
     product_id: Number(row.querySelector('.taxProduct').value),
