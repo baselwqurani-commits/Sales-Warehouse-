@@ -262,6 +262,69 @@ def add_product_stock(pid):
     except Exception:
         c.rollback()
         return err("تعذر إضافة المخزون")
+        @app.post("/api/stock-transfers")
+def create_stock_transfer():
+    c = db()
+    d = request.json or {}
+    try:
+        pid = int(d.get("product_id", 0))
+        source = int(d.get("from_warehouse_id", 0))
+        target = int(d.get("to_warehouse_id", 0))
+        qty = int(d.get("qty", 0))
+
+        if source == target:
+            return err("اختر مستودعين مختلفين")
+        if qty <= 0:
+            return err("أدخل كمية أكبر من صفر")
+        if not c.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
+            return err("المادة غير موجودة")
+        if not c.execute("SELECT 1 FROM warehouses WHERE id IN (?,?) GROUP BY id HAVING COUNT(*)=2", (source, target)).fetchone():
+            return err("تحقق من مواقع التخزين")
+
+        c.execute("BEGIN IMMEDIATE")
+        stock = c.execute(
+            "SELECT qty FROM warehouse_stock WHERE warehouse_id=? AND product_id=?",
+            (source, pid)
+        ).fetchone()
+        available = stock["qty"] if stock else 0
+        if available < qty:
+            raise ValueError("الكمية المطلوبة أكبر من المتوفر في المستودع المصدر")
+
+        c.execute(
+            "UPDATE warehouse_stock SET qty=qty-? WHERE warehouse_id=? AND product_id=?",
+            (qty, source, pid)
+        )
+        c.execute("""
+            INSERT INTO warehouse_stock(warehouse_id,product_id,qty)
+            VALUES(?,?,?)
+            ON CONFLICT(warehouse_id,product_id)
+            DO UPDATE SET qty=qty+excluded.qty
+        """, (target, pid, qty))
+
+        cur = c.execute("""
+            INSERT INTO stock_transfers
+            (product_id,from_warehouse_id,to_warehouse_id,qty,created_at)
+            VALUES(?,?,?,?,?)
+        """, (pid, source, target, qty, now()))
+        ref = "تحويل رقم " + str(cur.lastrowid)
+
+        c.execute(
+            "INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at,warehouse_id) VALUES(?,?,?,?,?,?)",
+            (pid, -qty, "تحويل إلى مستودع آخر", ref, now(), source)
+        )
+        c.execute(
+            "INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at,warehouse_id) VALUES(?,?,?,?,?,?)",
+            (pid, qty, "تحويل من مستودع آخر", ref, now(), target)
+        )
+
+        c.commit()
+        return jsonify({"ok": True, "transfer_id": cur.lastrowid})
+    except ValueError as e:
+        c.rollback()
+        return err(str(e))
+    except Exception:
+        c.rollback()
+        return err("تعذر تنفيذ التحويل")
 @app.route("/api/products/<int:pid>", methods=["PUT","DELETE"])
 def product_detail(pid):
     c=db()
