@@ -351,7 +351,7 @@ def invoices():
 
 @app.get("/api/invoices/<int:iid>")
 def invoice_detail(iid):
-    c=db(); inv=c.execute("SELECT i.*,c.name customer_name,c.phone customer_phone FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id WHERE i.id=?",(iid,)).fetchone()
+    c=db(); inv=c.execute("SELECT i.*,c.name customer_name,c.phone customer_phone,w.name warehouse_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id LEFT JOIN warehouses w ON w.id=i.warehouse_id WHERE i.id=?",(iid,)).fetchone()
     if not inv: return err("الفاتورة غير موجودة",404)
     return jsonify({"invoice":dict(inv),"items":[dict(x) for x in c.execute("SELECT * FROM invoice_items WHERE invoice_id=?",(iid,))]})
 
