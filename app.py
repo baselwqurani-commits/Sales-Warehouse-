@@ -347,7 +347,7 @@ def invoices():
         return jsonify({"id":iid,"number":num,"total":total}),201
     except Exception as e:
         c.rollback()
-        return err(str(e))    except Exception as e:
+        return err(str(e))
         c.rollback(); return err(str(e))
 
 @app.get("/api/invoices/<int:iid>")
