@@ -145,7 +145,12 @@ def style_file():
 @app.get("/app.js")
 def script_file():
     return send_file(os.path.join(APP_DIR, "app.js"), mimetype="application/javascript")
-
+@app.get("/api/warehouses")
+def get_warehouses():
+    c = db()
+    return jsonify([dict(x) for x in c.execute(
+        "SELECT id, name FROM warehouses ORDER BY id"
+    )])
 @app.get("/api/dashboard")
 def dashboard():
     c=db()
