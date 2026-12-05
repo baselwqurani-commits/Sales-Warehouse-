@@ -600,24 +600,23 @@ def approve_tax_invoice(tid):
             price = money(item["unit_price"])
 
             if qty <= 0 or price < 0:
-                raise ValueError("تحقق من الكمية والسعر")
-
-            product = c.execute(
-                "SELECT * FROM products WHERE id=?", (pid,)
+                raise ValueError("            stock = c.execute(
+                "SELECT qty FROM warehouse_stock WHERE warehouse_id=? AND product_id=?",
+                (warehouse_id, pid)
             ).fetchone()
 
             if not product:
                 raise ValueError("المادة غير موجودة")
-            if product["qty"] < qty:
+            if not stock or stock["qty"] < qty:
+                available = stock["qty"] if stock else 0
                 raise ValueError(
-                    "الكمية المطلوبة من %s أكبر من المتوفر (%s)"
-                    % (product["name"], product["qty"])
+                    "الكمية المطلوبة من %s أكبر من المتوفر في الموقع (%s)"
+                    % (product["name"], available)
                 )
 
             line = money(qty * price)
             total = money(total + line)
             prepared.append((product, qty, price, line))
-
         count = c.execute(
             "SELECT COUNT(*) FROM invoices WHERE date(created_at)=date('now','localtime')"
         ).fetchone()[0] + 1
