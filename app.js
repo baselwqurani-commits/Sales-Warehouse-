@@ -250,7 +250,7 @@ $('#runReport').onclick=async()=>{
       <h4>أرصدة الزبائن</h4>` +
       table(d.debts,[[r=>esc(r.name),'الزبون'],[r=>fmt(r.balance),'الرصيد']]) +
       '<h4>المخزون الحالي</h4>' +
-      table(d.products,[[r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.qty,'الكمية'],[r=>fmt(r.price),'السعر']]);
+table(d.products,[[r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.total_stock,'إجمالي الكمية'],[r=>esc(r.warehouse_stock||'لا يوجد رصيد'),'تفصيل المواقع'],[r=>fmt(r.price),'السعر']]);
 
     let s=await api('/api/stock');
     $('#stockTable').innerHTML=table(s,[[r=>esc(r.product_name),'المادة'],[r=>esc(r.warehouse_name||'—'),'موقع التخزين'],[r=>r.qty_change,'التغير'],[r=>esc(r.reason),'السبب'],[r=>esc(r.ref),'المرجع'],[r=>formatDate(r.created_at),'التاريخ']]);
