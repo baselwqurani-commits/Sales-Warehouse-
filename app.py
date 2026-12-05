@@ -436,14 +436,14 @@ def reports():
     credit=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE kind='credit' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
     regular_sales=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE source_type='regular' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
     tax_sales=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE source_type='tax' AND date(created_at) BETWEEN ? AND ? AND status='posted'",(start,end)).fetchone()[0]
-    inv=[dict(x) for x in c.execute("SELECT i.*,c.name customer_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id WHERE date(i.created_at) BETWEEN ? AND ? ORDER BY i.id DESC",(start,end))]
+    inv=[dict(x) for x in c.execute("SELECT i.*,c.name customer_name,w.name warehouse_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id LEFT JOIN warehouses w ON w.id=i.warehouse_id WHERE date(i.created_at) BETWEEN ? AND ? ORDER BY i.id DESC",(start,end))]
     customers=[]
     for cu in c.execute("SELECT * FROM customers ORDER BY name"):
         invo=c.execute("SELECT COALESCE(SUM(total),0) FROM invoices WHERE customer_id=? AND kind='credit' AND status='posted'",(cu["id"],)).fetchone()[0]
         pay=c.execute("SELECT COALESCE(SUM(amount),0) FROM payments WHERE customer_id=?",(cu["id"],)).fetchone()[0]
         ret=c.execute("SELECT COALESCE(SUM(r.total),0) FROM returns r JOIN invoices i ON i.id=r.invoice_id WHERE i.customer_id=? AND i.kind='credit'",(cu["id"],)).fetchone()[0]
         customers.append({"name":cu["name"],"balance":money(cu["opening_balance"]+invo-pay-ret)})
-    return jsonify({"from":start,"to":end,"sales":money(sales),"regular_sales":money(regular_sales),"tax_sales":money(tax_sales),"cash":money(cash),"credit":money(credit),"invoices":inv,"debts":customers,"products":[dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")]})
+    return jsonify({"from":start,"to":end,"sales":money(sales),"regular_sales":money(regular_sales),"tax_sales":money(tax_sales),"cash":money(cash),"credit":money(credit),"invoices":inv,"debts":customers,"products":[dict(x) for x in c.execute("SELECT p.*,COALESCE(SUM(ws.qty),0) total_stock,GROUP_CONCAT(w.name || ': ' || ws.qty, ' | ') warehouse_stock FROM products p LEFT JOIN warehouse_stock ws ON ws.product_id=p.id LEFT JOIN warehouses w ON w.id=ws.warehouse_id GROUP BY p.id ORDER BY p.name")]})
 def extract_tax_items(text):
     text = str(text).translate(str.maketrans(
         "٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹",
