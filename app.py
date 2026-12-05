@@ -382,7 +382,8 @@ def create_return(iid):
             c.execute(
                 "INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at,warehouse_id) VALUES(?,?,?,?,?,?)",
                 (orig["product_id"], qty, "مرتجع", str(iid), now(), inv["warehouse_id"])
-            )        c.commit(); return jsonify({"id":rid,"total":total}),201
+            )
+        c.commit(); return jsonify({"id":rid,"total":total}),201
     except Exception as e: c.rollback(); return err(str(e))
 
 @app.get("/api/stock")
