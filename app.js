@@ -24,7 +24,7 @@ async function refresh(){
  $('#productsTable').innerHTML=table(products,[ [r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.qty,'الكمية'],[r=>fmt(r.price),'السعر'],[r=>`<button onclick="editPrice(${r.id},${r.price})">تعديل السعر</button> <button onclick="deleteProduct(${r.id})">حذف</button>`,'إجراء'] ]);
  $('#customersTable').innerHTML=table(customers,[[r=>esc(r.name),'الاسم'],[r=>esc(r.phone),'الهاتف'],[r=>r.credit_allowed?'آجل':'نقدي فقط','نوع الحساب'],[r=>fmt(r.opening_balance),'الرصيد الافتتاحي'],[r=>`<button onclick="showStatement(${r.id})">كشف الحساب</button> <button onclick="addPayment(${r.id})">تسجيل دفعة</button> <button onclick="editCustomer(${r.id})">تعديل</button>`,'إجراء']]);
  $('#invoiceCustomer').innerHTML='<option value="">اختر الزبون (للآجل)</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
- $('#itemProduct').innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} — متوفر ${p.qty}</option>`).join('');
+$('#itemProduct').innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} — إجمالي المخزون ${p.total_stock}</option>`).join('');
  await loadInvoices();
  await dashboard();
 }async function dashboard(){let d=await api('/api/dashboard');$('#stats').innerHTML=[['مبيعات اليوم',fmt(d.today_sales)+' ر.س'],['فواتير اليوم',d.today_invoices],['وحدات المخزون',d.stock_units],['ديون الزبائن',fmt(d.customer_debts)+' ر.س']].map(x=>`<div class="stat"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('')}
