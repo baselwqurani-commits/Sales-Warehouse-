@@ -109,6 +109,18 @@ def init_db():
         con.execute(
             "ALTER TABLE invoices ADD COLUMN external_number TEXT DEFAULT ''"
         )
+            if "warehouse_id" not in invoice_cols:
+        con.execute(
+            "ALTER TABLE invoices ADD COLUMN warehouse_id INTEGER REFERENCES warehouses(id)"
+        )
+
+    stock_move_cols = {
+        row[1] for row in con.execute("PRAGMA table_info(stock_moves)")
+    }
+    if "warehouse_id" not in stock_move_cols:
+        con.execute(
+            "ALTER TABLE stock_moves ADD COLUMN warehouse_id INTEGER REFERENCES warehouses(id)"
+        )
     tax_cols = {
         row[1] for row in con.execute("PRAGMA table_info(tax_invoice_imports)")
     }
