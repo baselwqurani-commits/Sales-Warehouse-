@@ -286,7 +286,7 @@ def invoices():
     if request.method=="GET":
         rows=c.execute("""SELECT i.*,c.name customer_name FROM invoices i LEFT JOIN customers c ON c.id=i.customer_id ORDER BY i.id DESC""")
         return jsonify([dict(x) for x in rows])
-        d=request.json or {}
+    d=request.json or {}
     items=d.get("items",[])
     if not items: return err("الفاتورة لا تحتوي مواد")
     kind=d.get("kind")
