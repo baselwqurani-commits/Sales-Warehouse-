@@ -37,7 +37,8 @@ async function loadInvoices(){
     [r=>esc(r.customer_name||'—'),'الزبون'],
     [r=>r.kind==='cash'?'نقدية':'آجلة','النوع'],
     [r=>fmt(r.total),'الإجمالي'],
-[r=>formatDate(r.created_at),'التاريخ'],
+    [r=>esc(r.warehouse_name||'—'),'موقع التخزين'],
+    [r=>formatDate(r.created_at),'التاريخ'],
     [r=>`<button onclick="viewInvoice(${r.id})">عرض / طباعة</button>`,'']
   ]);
 }
