@@ -196,7 +196,8 @@ $('#taxApproveForm').onsubmit = async e => {
         invoice_date: $('#taxInvoiceDate').value,
         payment_kind: $('#taxPaymentKind').value,
         customer_id: $('#taxCustomer').value || null,
-        items
+warehouse_id: Number($('#taxWarehouse').value),
+         items
       })
     });
 
