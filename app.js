@@ -158,7 +158,7 @@ function addTaxReviewItem() {
   row.innerHTML = `
     <select class="taxProduct" required>
       <option value="">اختر مادة المخزون</option>
-${products.map(p => `<option value="${p.id}">${esc(p.name)} — إجمالي المخزون ${p.total_stock}</option>`).join('')}
+${products.map(p => `<option value="${p.id}">${esc(p.name)} — ${esc(p.warehouse_stock||'لا يوجد رصيد')}</option>`).join('')}
     </select>
     <input class="taxQty" type="number" min="1" value="1" placeholder="الكمية">
     <input class="taxPrice" type="number" min="0" step=".01" placeholder="سعر الوحدة">
