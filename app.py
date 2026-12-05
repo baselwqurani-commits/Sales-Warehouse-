@@ -214,6 +214,43 @@ def products():
     except (KeyError,ValueError,TypeError):
         c.rollback()
         return err("بيانات غير صحيحة")
+@app.post("/api/products/<int:pid>/stock")
+def add_product_stock(pid):
+    c = db()
+    d = request.json or {}
+    try:
+        warehouse_id = int(d.get("warehouse_id", 0))
+        qty = int(d.get("qty", 0))
+
+        if qty <= 0:
+            return err("أدخل كمية أكبر من صفر")
+
+        if not c.execute("SELECT 1 FROM products WHERE id=?", (pid,)).fetchone():
+            return err("المادة غير موجودة", 404)
+
+        if not c.execute("SELECT 1 FROM warehouses WHERE id=?", (warehouse_id,)).fetchone():
+            return err("اختر موقع التخزين")
+
+        c.execute("""
+            INSERT INTO warehouse_stock(warehouse_id,product_id,qty)
+            VALUES(?,?,?)
+            ON CONFLICT(warehouse_id,product_id)
+            DO UPDATE SET qty=qty+excluded.qty
+        """, (warehouse_id, pid, qty))
+
+        c.execute(
+            "INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at,warehouse_id) VALUES(?,?,?,?,?,?)",
+            (pid, qty, "إضافة مخزون", "", now(), warehouse_id)
+        )
+
+        c.commit()
+        return jsonify({"ok": True})
+    except (ValueError, TypeError):
+        c.rollback()
+        return err("بيانات غير صحيحة")
+    except Exception:
+        c.rollback()
+        return err("تعذر إضافة المخزون")
 @app.route("/api/products/<int:pid>", methods=["PUT","DELETE"])
 def product_detail(pid):
     c=db()
