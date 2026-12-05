@@ -722,8 +722,8 @@ def approve_tax_invoice(tid):
 @app.get("/api/export.xlsx")
 def export_xlsx():
     c=db(); wb=Workbook(); ws=wb.active; ws.title="المواد"
-    ws.append(["الرمز","المادة","الكمية","سعر البيع"])
-    for x in c.execute("SELECT code,name,qty,price FROM products"): ws.append(list(x))
+    ws.append(["الرمز","المادة","موقع التخزين","الكمية","سعر البيع"])
+    for x in c.execute("SELECT p.code,p.name,w.name,ws.qty,p.price FROM warehouse_stock ws JOIN products p ON p.id=ws.product_id JOIN warehouses w ON w.id=ws.warehouse_id ORDER BY p.name,w.id"): ws.append(list(x))
     wc=wb.create_sheet("الزبائن"); wc.append(["الاسم","الهاتف","العنوان","آجل؟","رصيد افتتاحي"])
     for x in c.execute("SELECT name,phone,address,credit_allowed,opening_balance FROM customers"): wc.append(list(x))
     wi=wb.create_sheet("الفواتير"); wi.append(["رقم الفاتورة","الزبون","النوع","الإجمالي","التاريخ"])
