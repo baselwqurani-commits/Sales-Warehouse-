@@ -170,7 +170,7 @@ def dashboard():
 def products():
     c=db()
     if request.method=="GET":
-        return jsonify([dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")])
+        return jsonify([dict(x) for x in c.execute("""SELECT p.*,COALESCE(SUM(ws.qty),0) total_stock,GROUP_CONCAT(w.name || ': ' || ws.qty, ' | ') warehouse_stock FROM products p LEFT JOIN warehouse_stock ws ON ws.product_id=p.id LEFT JOIN warehouses w ON w.id=ws.warehouse_id GROUP BY p.id ORDER BY p.name""")])
     d=request.json or {}
     try:
         code=str(d["code"]).strip()
