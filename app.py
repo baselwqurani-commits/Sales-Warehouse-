@@ -565,7 +565,6 @@ def approve_tax_invoice(tid):
         return err("أدخل رقم الفاتورة وتاريخها")
     if not warehouse_id:
         return err("اختر موقع إخراج البضاعة")
-        return err("أدخل رقم الفاتورة وتاريخها")
     if kind not in ("cash", "credit"):
         return err("اختر نقدية أو آجلة")
     if not items:
