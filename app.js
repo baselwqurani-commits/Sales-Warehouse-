@@ -16,7 +16,10 @@ async function refresh(){
  customers=await api('/api/customers');
  const warehouses=await api('/api/warehouses');
 
- $('#productWarehouse').innerHTML='<option value="">اختر المستودع أو المعرض</option>'+warehouses.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('');
+  const warehouseOptions='<option value="">اختر موقع التخزين</option>'+warehouses.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('');
+  $('#productWarehouse').innerHTML=warehouseOptions;
+  $('#invoiceWarehouse').innerHTML=warehouseOptions;
+  $('#taxWarehouse').innerHTML=warehouseOptions;
 
  $('#productsTable').innerHTML=table(products,[ [r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.qty,'الكمية'],[r=>fmt(r.price),'السعر'],[r=>`<button onclick="editPrice(${r.id},${r.price})">تعديل السعر</button> <button onclick="deleteProduct(${r.id})">حذف</button>`,'إجراء'] ]);
  $('#customersTable').innerHTML=table(customers,[[r=>esc(r.name),'الاسم'],[r=>esc(r.phone),'الهاتف'],[r=>r.credit_allowed?'آجل':'نقدي فقط','نوع الحساب'],[r=>fmt(r.opening_balance),'الرصيد الافتتاحي'],[r=>`<button onclick="showStatement(${r.id})">كشف الحساب</button> <button onclick="addPayment(${r.id})">تسجيل دفعة</button> <button onclick="editCustomer(${r.id})">تعديل</button>`,'إجراء']]);
