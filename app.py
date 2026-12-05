@@ -171,16 +171,49 @@ def products():
     c=db()
     if request.method=="GET":
         return jsonify([dict(x) for x in c.execute("SELECT * FROM products ORDER BY name")])
-    d=request.json or {}
+       d=request.json or {}
     try:
-        code=str(d["code"]).strip(); name=str(d["name"]).strip()
-        qty=int(d.get("qty",0)); price=money(d.get("price",0))
-        if not code or not name or qty<0 or price<0: return err("تحقق من بيانات المادة")
-        c.execute("INSERT INTO products(code,name,qty,price) VALUES(?,?,?,?)",(code,name,qty,price))
+        code=str(d["code"]).strip()
+        name=str(d["name"]).strip()
+        qty=int(d.get("qty",0))
+        price=money(d.get("price",0))
+        warehouse_id=int(d.get("warehouse_id",0))
+
+        warehouse=c.execute(
+            "SELECT id FROM warehouses WHERE id=?",
+            (warehouse_id,)
+        ).fetchone()
+
+        if not warehouse:
+            return err("اختر موقع التخزين")
+        if not code or not name or qty<0 or price<0:
+            return err("تحقق من بيانات المادة")
+
+        c.execute(
+            "INSERT INTO products(code,name,qty,price) VALUES(?,?,?,?)",
+            (code,name,qty,price)
+        )
         pid=c.execute("SELECT last_insert_rowid()").fetchone()[0]
-        if qty: c.execute("INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at) VALUES(?,?,?,?,?)",(pid,qty,"رصيد افتتاحي","",now()))
-        c.commit(); return jsonify({"id":pid}),201
-    except sqlite3.IntegrityError: c.rollback(); return err("رمز المادة مستخدم مسبقاً")
+
+        c.execute(
+            "INSERT INTO warehouse_stock(warehouse_id,product_id,qty) VALUES(?,?,?)",
+            (warehouse_id,pid,qty)
+        )
+
+        if qty:
+            c.execute(
+                "INSERT INTO stock_moves(product_id,qty_change,reason,ref,created_at,warehouse_id) VALUES(?,?,?,?,?,?)",
+                (pid,qty,"رصيد افتتاحي","",now(),warehouse_id)
+            )
+
+        c.commit()
+        return jsonify({"id":pid}),201
+    except sqlite3.IntegrityError:
+        c.rollback()
+        return err("رمز المادة مستخدم مسبقاً")
+    except (KeyError,ValueError,TypeError):
+        c.rollback()
+        return err("بيانات غير صحيحة")    except sqlite3.IntegrityError: c.rollback(); return err("رمز المادة مستخدم مسبقاً")
     except (KeyError,ValueError,TypeError): c.rollback(); return err("بيانات غير صحيحة")
 
 @app.route("/api/products/<int:pid>", methods=["PUT","DELETE"])
