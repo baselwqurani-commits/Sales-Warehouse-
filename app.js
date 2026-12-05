@@ -220,6 +220,7 @@ window.addPayment=async id=>{let amount=prompt('قيمة الدفعة');if(!amou
 $('#addItem').onclick=()=>{let p=products.find(x=>x.id==$('#itemProduct').value),qty=Number($('#itemQty').value),price=Number($('#itemPrice').value||p?.price),warehouse_id=Number($('#invoiceWarehouse').value);if(!warehouse_id)return toast('اختر موقع إخراج البضاعة أولاً');if(!p||qty<1||!Number.isFinite(price)||price<0)return toast('أدخل بيانات صحيحة');let stock=p.warehouse_stock?.split(' | ').find(x=>x.startsWith(warehouse_id+':'));let available=stock?Number(stock.split(': ')[1]):0;if(qty>available)return toast('الكمية أكبر من المتوفر في هذا الموقع ('+available+')');let old=cart.find(x=>x.product_id===p.id);if(old){if(old.qty+qty>available)return toast('الكمية الإجمالية أكبر من المتوفر في هذا الموقع');old.qty+=qty}else cart.push({product_id:p.id,name:p.name,qty,unit_price:price});renderCart();$('#itemPrice').value=''};
 function renderCart(){$('#cart').innerHTML=table(cart,[[r=>esc(r.name),'المادة'],[r=>r.qty,'الكمية'],[r=>fmt(r.unit_price),'سعر الوحدة'],[r=>fmt(r.qty*r.unit_price),'الإجمالي'],[r=>`<button onclick="removeCart(${r.product_id})">إزالة</button>`,'']]);$('#cartTotal').textContent=fmt(cart.reduce((s,x)=>s+x.qty*x.unit_price,0))}
 window.removeCart=id=>{cart=cart.filter(x=>x.product_id!==id);renderCart()};
+$('#invoiceWarehouse').onchange=()=>{if(cart.length){cart=[];renderCart();toast('تم تغيير الموقع وإفراغ السلة؛ أضف المواد من جديد')}};
 $('#invoiceForm').onsubmit=async e=>{
  e.preventDefault();
  if(!cart.length)return toast('أضف مادة واحدة على الأقل');
