@@ -12,14 +12,19 @@ function toast(t){let x=$('#toast');x.textContent=t;x.style.display='block';setT
 async function api(url,opts={}){let r=await fetch(url,{headers:{'Content-Type':'application/json'},...opts});let d=await r.json().catch(()=>({}));if(!r.ok)throw Error(d.error||'حدث خطأ');return d}
 function table(rows,cols){if(!rows.length)return '<p class="muted">لا توجد بيانات حتى الآن</p>';return '<table><thead><tr>'+cols.map(c=>'<th>'+c[1]+'</th>').join('')+'</tr></thead><tbody>'+rows.map(r=>'<tr>'+cols.map(c=>'<td>'+c[0](r)+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
 async function refresh(){
- products=await api('/api/products');customers=await api('/api/customers');
+ products=await api('/api/products');
+ customers=await api('/api/customers');
+ const warehouses=await api('/api/warehouses');
+
+ $('#productWarehouse').innerHTML='<option value="">اختر المستودع أو المعرض</option>'+warehouses.map(w=>`<option value="${w.id}">${esc(w.name)}</option>`).join('');
+
  $('#productsTable').innerHTML=table(products,[ [r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.qty,'الكمية'],[r=>fmt(r.price),'السعر'],[r=>`<button onclick="editPrice(${r.id},${r.price})">تعديل السعر</button> <button onclick="deleteProduct(${r.id})">حذف</button>`,'إجراء'] ]);
  $('#customersTable').innerHTML=table(customers,[[r=>esc(r.name),'الاسم'],[r=>esc(r.phone),'الهاتف'],[r=>r.credit_allowed?'آجل':'نقدي فقط','نوع الحساب'],[r=>fmt(r.opening_balance),'الرصيد الافتتاحي'],[r=>`<button onclick="showStatement(${r.id})">كشف الحساب</button> <button onclick="addPayment(${r.id})">تسجيل دفعة</button> <button onclick="editCustomer(${r.id})">تعديل</button>`,'إجراء']]);
  $('#invoiceCustomer').innerHTML='<option value="">اختر الزبون (للآجل)</option>'+customers.map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('');
  $('#itemProduct').innerHTML=products.map(p=>`<option value="${p.id}">${esc(p.name)} — متوفر ${p.qty}</option>`).join('');
- await loadInvoices();await dashboard();
-}
-async function dashboard(){let d=await api('/api/dashboard');$('#stats').innerHTML=[['مبيعات اليوم',fmt(d.today_sales)+' ر.س'],['فواتير اليوم',d.today_invoices],['وحدات المخزون',d.stock_units],['ديون الزبائن',fmt(d.customer_debts)+' ر.س']].map(x=>`<div class="stat"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('')}
+ await loadInvoices();
+ await dashboard();
+}async function dashboard(){let d=await api('/api/dashboard');$('#stats').innerHTML=[['مبيعات اليوم',fmt(d.today_sales)+' ر.س'],['فواتير اليوم',d.today_invoices],['وحدات المخزون',d.stock_units],['ديون الزبائن',fmt(d.customer_debts)+' ر.س']].map(x=>`<div class="stat"><span>${x[0]}</span><strong>${x[1]}</strong></div>`).join('')}
 async function loadInvoices(){
   let a=await api('/api/invoices');
   $('#invoicesTable').innerHTML=table(a,[
