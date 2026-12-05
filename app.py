@@ -650,8 +650,8 @@ def approve_tax_invoice(tid):
             """, (iid, product["id"], product["name"], qty, price, line))
 
             c.execute(
-                "UPDATE products SET qty=qty-? WHERE id=?",
-                (qty, product["id"])
+                "UPDATE warehouse_stock SET qty=qty-? WHERE warehouse_id=? AND product_id=?",
+                (qty, warehouse_id, product["id"])
             )
             c.execute("""
                 INSERT INTO stock_moves
