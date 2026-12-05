@@ -262,7 +262,7 @@ def add_product_stock(pid):
     except Exception:
         c.rollback()
         return err("تعذر إضافة المخزون")
-        @app.post("/api/stock-transfers")
+@app.post("/api/stock-transfers")
 def create_stock_transfer():
     c = db()
     d = request.json or {}
