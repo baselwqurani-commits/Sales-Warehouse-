@@ -113,6 +113,7 @@ window.reviewTaxInvoice = async id => {
     const rows = await api('/api/tax-invoices');
     const row = rows.find(x => x.id === id);
     if (!row) return toast('الفاتورة غير موجودة');
+        if (!Number($('#taxWarehouse').value)) return toast('اختر موقع إخراج البضاعة أولاً، ثم أعد فتح المراجعة');
 
     $('#taxReviewId').value = id;
     $('#taxInvoiceNumber').value = row.invoice_number || '';
