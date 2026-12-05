@@ -157,7 +157,7 @@ def dashboard():
     today=date.today().isoformat()
     sales=c.execute("SELECT COALESCE(SUM(total),0) n FROM invoices WHERE date(created_at)=? AND status='posted'",(today,)).fetchone()["n"]
     inv=c.execute("SELECT COUNT(*) n FROM invoices WHERE date(created_at)=? AND status='posted'",(today,)).fetchone()["n"]
-    stock=c.execute("SELECT COALESCE(SUM(qty),0) n FROM products").fetchone()["n"]
+    stock=c.execute("SELECT COALESCE(SUM(qty),0) n FROM warehouse_stock").fetchone()["n"]
     debts=c.execute("""SELECT COALESCE(SUM(
       cu.opening_balance
       + (SELECT COALESCE(SUM(i.total),0) FROM invoices i WHERE i.customer_id=cu.id AND i.kind='credit' AND i.status='posted')
