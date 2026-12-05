@@ -20,6 +20,9 @@ async function refresh(){
   $('#productWarehouse').innerHTML=warehouseOptions;
   $('#invoiceWarehouse').innerHTML=warehouseOptions;
   $('#taxWarehouse').innerHTML=warehouseOptions;
+  $('#transferProduct').innerHTML='<option value="">اختر المادة</option>'+products.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
+  $('#transferFrom').innerHTML=warehouseOptions.replace('اختر موقع التخزين','من مستودع');
+  $('#transferTo').innerHTML=warehouseOptions.replace('اختر موقع التخزين','إلى مستودع');
 
 $('#productsTable').innerHTML=table(products,[ [r=>esc(r.code),'الرمز'],[r=>esc(r.name),'المادة'],[r=>r.total_stock,'إجمالي الكمية'],[r=>esc(r.warehouse_stock||'لا يوجد رصيد'),'تفصيل المواقع'],[r=>fmt(r.price),'السعر'],[r=>`<button onclick="addStock(${r.id})">إضافة مخزون</button> <button onclick="editPrice(${r.id},${r.price})">تعديل السعر</button> <button onclick="deleteProduct(${r.id})">حذف</button>`,'إجراء'] ]);
 window.addStock=async id=>{
