@@ -265,6 +265,30 @@ $('#invoiceForm').onsubmit=async e=>{
 window.viewInvoice=async id=>{try{let d=await api('/api/invoices/'+id),i=d.invoice;let w=window.open('','_blank');w.document.write(`<html lang="ar" dir="rtl"><meta charset="utf-8"><title>فاتورة ${i.number}</title><body style="font-family:Tahoma;padding:30px"><h2>${i.source_type === 'tax' ? 'فاتورة ضريبية — بيانات مستخرجة من الأصل' : 'فاتورة مبيعات'}</h2><p>رقم: ${i.number}</p><p>التاريخ: ${formatDate(i.created_at)}</p><p>الزبون: ${i.customer_name||'نقدي'}</p><p>موقع التخزين: ${i.warehouse_name||'غير محدد'}</p><table border="1" cellpadding="8" width="100%"><tr><th>المادة</th><th>الكمية</th><th>سعر الوحدة</th><th>الإجمالي</th></tr>${d.items.map(x=>`<tr><td>${x.product_name}</td><td>${x.qty}</td><td>${fmt(x.unit_price)}</td><td>${fmt(x.line_total)}</td></tr>`).join('')}</table><h3>الإجمالي: ${fmt(i.total)}</h3>${i.source_type === 'tax' ? '<p>هذه نسخة داخلية من بيانات الفاتورة الضريبية، والأصل محفوظ بصيغة PDF.</p>' : '<p>لا تشمل هذه الفاتورة ضريبة.</p>'}<button onclick="print()">طباعة / حفظ PDF</button></body></html>`);w.document.close()}catch(e){toast(e.message)}};
 $('#loadReturn').onclick=async()=>{let id=$('#returnInvoiceId').value;try{let d=await api('/api/invoices/'+id);$('#returnLines').innerHTML=d.items.map(x=>`<div class="formgrid"><span>${esc(x.product_name)} (مباع ${x.qty})</span><input type="number" min="0" max="${x.qty}" value="0" id="ret-${x.id}"><input type="hidden" value="${x.id}"></div>`).join('')+`<button onclick="submitReturn(${id})">اعتماد المرتجع</button>`;$('#returnLines').dataset.items=JSON.stringify(d.items)}catch(e){toast(e.message)}};
 window.submitReturn=async id=>{let items=JSON.parse($('#returnLines').dataset.items||'[]').map(x=>({invoice_item_id:x.id,qty:Number($('#ret-'+x.id).value)})).filter(x=>x.qty>0);try{let d=await api('/api/invoices/'+id+'/returns',{method:'POST',body:JSON.stringify({items})});toast('تم تسجيل المرتجع: '+fmt(d.total));refresh()}catch(e){toast(e.message)}};
+$('#transferForm').onsubmit=async e=>{
+  e.preventDefault();
+  const product_id=Number($('#transferProduct').value);
+  const from_warehouse_id=Number($('#transferFrom').value);
+  const to_warehouse_id=Number($('#transferTo').value);
+  const qty=Number($('#transferQty').value);
+
+  if(!product_id||!from_warehouse_id||!to_warehouse_id||!Number.isInteger(qty)||qty<=0)
+    return toast('أكمل البيانات وأدخل كمية صحيحة');
+  if(from_warehouse_id===to_warehouse_id)
+    return toast('اختر مستودعين مختلفين');
+
+  try{
+    await api('/api/stock-transfers',{
+      method:'POST',
+      body:JSON.stringify({product_id,from_warehouse_id,to_warehouse_id,qty})
+    });
+    e.target.reset();
+    toast('تم تحويل المخزون');
+    await refresh();
+  }catch(error){
+    toast(error.message);
+  }
+};
 $('#runReport').onclick=async()=>{
   try {
     let d=await api('/api/reports?from='+$('#fromDate').value+'&to='+$('#toDate').value);
