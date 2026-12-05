@@ -389,7 +389,7 @@ def create_return(iid):
 @app.get("/api/stock")
 def stock():
     c=db()
-    return jsonify([dict(x) for x in c.execute("""SELECT m.*,p.name product_name,p.code FROM stock_moves m JOIN products p ON p.id=m.product_id ORDER BY m.id DESC LIMIT 500""")])
+    return jsonify([dict(x) for x in c.execute("""SELECT m.*,p.name product_name,p.code,w.name warehouse_name FROM stock_moves m JOIN products p ON p.id=m.product_id LEFT JOIN warehouses w ON w.id=m.warehouse_id ORDER BY m.id DESC LIMIT 500""")])
 
 @app.get("/api/reports")
 def reports():
