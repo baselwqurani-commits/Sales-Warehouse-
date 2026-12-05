@@ -174,7 +174,12 @@ function addTaxReviewItem() {
   row.innerHTML = `
     <select class="taxProduct" required>
       <option value="">اختر مادة المخزون</option>
-${products.map(p => `<option value="${p.id}">${esc(p.name)} — ${esc(p.warehouse_stock||'لا يوجد رصيد')}</option>`).join('')}
+${products.filter(p => {
+  const wid=Number($('#taxWarehouse').value);
+  if(!wid)return false;
+  const stock=p.warehouse_stock?.split(' | ').find(x=>x.startsWith(wid+':'));
+  return stock && Number(stock.split(': ')[1])>0;
+}).map(p => `<option value="${p.id}">${esc(p.name)}</option>`).join('')}
     </select>
     <input class="taxQty" type="number" min="1" value="1" placeholder="الكمية">
     <input class="taxPrice" type="number" min="0" step=".01" placeholder="سعر الوحدة">
